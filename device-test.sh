@@ -41,6 +41,7 @@ adb shell wm size
 adb install -r nufena.apk || { echo "INSTALL FAILED"; shot 00-install-failed; exit 0; }
 adb shell pm list packages | grep -i nufena
 
+adb logcat -c || true
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 20
 shot 01-open
@@ -69,4 +70,9 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 15
 shot 07-reopened
 adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+# What the app actually received, kept next to the pictures: the wire log names the worker's own
+# events, and the full log catches a crash the screenshots would only show as a blank screen.
+adb logcat -d -v time -s NufenaWire:V AndroidRuntime:E > logcat-wire.txt || true
+adb logcat -d -v time -t 20000 > logcat-full.txt || true
+wc -l logcat-wire.txt logcat-full.txt || true
 echo "DEVICE RUN FINISHED"

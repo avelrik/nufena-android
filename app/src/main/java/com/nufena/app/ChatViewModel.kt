@@ -1,6 +1,7 @@
 package com.nufena.app
 
 import android.os.Handler
+import android.util.Log
 import android.os.Looper
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
@@ -26,6 +27,10 @@ class ChatViewModel : ViewModel() {
     var status by mutableStateOf("")
     private var call: Call? = null
     private val main = Handler(Looper.getMainLooper())
+
+    companion object {
+        const val WIRE = "NufenaWire"
+    }
 
     fun newChat() {
         conversation = ""
@@ -114,6 +119,18 @@ class ChatViewModel : ViewModel() {
     }
 
     private fun handle(turn: Turn, event: String, raw: String) {
+        // What came off the wire, kept in logcat so a screen that looks wrong can be traced to the
+        // bytes the worker sent instead of guessed at from a screenshot. Step events carry the code
+        // a run wrote, so the head of that field is logged with the raw event.
+        if (event == "step") {
+            Log.d(WIRE, "event=step raw=" + raw.take(2000))
+            runCatching {
+                val code = JSONObject(raw).optString("code")
+                if (code.isNotEmpty()) Log.d(WIRE, "event=step code.head=" + code.take(200))
+            }
+        } else if (event == "answer" || event == "files" || event == "failed") {
+            Log.d(WIRE, "event=" + event + " raw=" + raw.take(2000))
+        }
         val d = runCatching { JSONObject(raw) }.getOrNull() ?: return
         when (event) {
             "conversation" -> {

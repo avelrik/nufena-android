@@ -99,5 +99,7 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: android-screenshots
-          path: "shot-*.png"
+          path: |
+            shot-*.png
+            logcat-*.txt
           if-no-files-found: warn
