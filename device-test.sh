@@ -40,11 +40,8 @@ shot 08-code-still-there
 tap 206 740 4; shot 09a-done
 sleep 3; shot 09b-after-done
 
-tap 400 2023 2
-adb shell input text 'What%sis%s17%stimes%s23'
-sleep 1
-hidekbd
-tap 991 2028
+# Ask through the suggestion chip: no keyboard, no edge gestures, the same question the worker answered before.
+tap 540 1025 3
 sleep 55
 shot 10-answer
 
