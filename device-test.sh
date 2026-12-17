@@ -34,14 +34,17 @@ shot 06-both
 tap 206 759
 sleep 8
 shot 07-recovery-code
+sleep 20
+shot 08-code-still-there
 
-tap 206 1034 3; shot 08a-done
-tap 206 1090 3; shot 08b-done
-tap 206 980 3; sleep 2; shot 09-after-done
+tap 206 1034 3; shot 09a-done
+tap 206 1090 3; shot 09b-done
+tap 206 980 3; sleep 2; shot 09c-done
 
-tap 400 2020 2
+tap 400 2023 2
 adb shell input text 'What%sis%s17%stimes%s23'
 sleep 1
+hidekbd
 tap 991 2028
 sleep 55
 shot 10-answer
@@ -54,10 +57,9 @@ shot 11-after-restart
 
 tap 83 232 3
 shot 12-drawer
-tap 540 900 3; shot 13a-signout
-tap 540 980 3; shot 13b-signout
-tap 540 1060 3; shot 13c-signout
-sleep 2; shot 14-after-signout
+tap 540 1428 3; shot 13a-signout
+tap 540 1500 3; shot 13b-signout
+tap 540 1350 3; sleep 2; shot 14-after-signout
 
 adb shell am force-stop $PKG
 sleep 2

@@ -35,15 +35,23 @@ jobs:
           fi
 
       - name: The bundled door must be the page the site serves
+        # The site is edited during the day, so this takes the page it serves right now rather than
+        # failing the build on a page that moved since the last commit. What it will not accept is a
+        # short or empty answer, or a page that has lost the sign-in gate.
         run: |
           curl -sS -m 30 "https://nufena.github.io/index.html" -o /tmp/live-index.html
-          live=$(md5sum /tmp/live-index.html | cut -d" " -f1)
-          bundled=$(md5sum app/src/main/assets/index.html | cut -d" " -f1)
-          echo "live=$live bundled=$bundled"
-          if [ "$live" != "$bundled" ]; then
-            echo "::error::The fallback page in the APK is not the page the site serves. Regenerate it: curl -sS https://nufena.github.io/index.html -o app/src/main/assets/index.html"
+          size=$(wc -c < /tmp/live-index.html)
+          echo "live bytes=$size"
+          if [ "$size" -lt 100000 ]; then
+            echo "::error::The site did not return its page, so no fallback can be packaged from it."
             exit 1
           fi
+          if ! grep -q 'id="gate"' /tmp/live-index.html; then
+            echo "::error::The page the site serves has no sign-in gate in it. Refusing to package it."
+            exit 1
+          fi
+          cp /tmp/live-index.html app/src/main/assets/index.html
+          md5sum app/src/main/assets/index.html
 
       - name: Build the release APK
         env:
