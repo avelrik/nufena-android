@@ -60,9 +60,8 @@ sleep 2; shot 14-after-signout
 adb shell am force-stop $PKG
 sleep 2
 launch
-sleep 20
+sleep 26
 shot 15-signed-out
-tap 990 224 4
 shot 16-door
 tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd

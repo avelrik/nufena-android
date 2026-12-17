@@ -42,5 +42,13 @@ object Store {
 
     fun signOut() {
         sp.edit().remove("token").remove("email").remove("name").remove("conversation").apply()
+        // The door is the live page, and that page keeps its own session in the WebView's storage.
+        // Clearing only this app's copy leaves the page able to hand the same session straight back
+        // on the next launch, which looks to a person like signing out did nothing.
+        runCatching {
+            android.webkit.WebStorage.getInstance().deleteAllData()
+            android.webkit.CookieManager.getInstance().removeAllCookies(null)
+            android.webkit.CookieManager.getInstance().flush()
+        }
     }
 }
