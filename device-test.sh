@@ -51,20 +51,19 @@ launch
 sleep 22
 shot 11-after-restart
 
-tap 83 232 3
-shot 12-drawer
-tap 540 1428 3; shot 13a-signout
-tap 540 1500 3; shot 13b-signout
-tap 540 1350 3; sleep 2; shot 14-after-signout
+# The header's menu control opens the Account panel; Sign out is the text button under Vault.
+tap 83 232 4
+shot 12-account-panel
+tap 140 1147 4; shot 13-signout
+sleep 2; shot 14-after-signout
 
 adb shell am force-stop $PKG
 sleep 2
 launch
 sleep 20
 shot 15-signed-out
-tap 990 224 3
-tap 190 244 3
-shot 16-panel-again
+tap 990 224 4
+shot 16-door
 tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd
 tap 540 519 1
