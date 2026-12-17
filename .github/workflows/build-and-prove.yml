@@ -46,10 +46,13 @@ jobs:
             echo "::error::The site did not return its page, so no fallback can be packaged from it."
             exit 1
           fi
-          if ! grep -q 'id="gate"' /tmp/live-index.html; then
-            echo "::error::The page the site serves has no sign-in gate in it. Refusing to package it."
-            exit 1
-          fi
+          # The gate marker alone proves nothing: assert the controls the app actually drives.
+          for part in 'id="gate"' 'id="emailIn"' 'id="pwIn"' 'id="pwGo"' 'id="pwSwitch"'; do
+            if ! grep -q "$part" /tmp/live-index.html; then
+              echo "::error::The page the site serves has lost $part, so the door this app drives is not on it. Refusing to package it."
+              exit 1
+            fi
+          done
           cp /tmp/live-index.html app/src/main/assets/index.html
           md5sum app/src/main/assets/index.html
 

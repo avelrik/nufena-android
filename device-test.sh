@@ -37,9 +37,8 @@ shot 07-recovery-code
 sleep 20
 shot 08-code-still-there
 
-tap 206 1034 3; shot 09a-done
-tap 206 1090 3; shot 09b-done
-tap 206 980 3; sleep 2; shot 09c-done
+tap 206 740 4; shot 09a-done
+sleep 3; shot 09b-after-done
 
 tap 400 2023 2
 adb shell input text 'What%sis%s17%stimes%s23'
