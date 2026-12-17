@@ -21,7 +21,7 @@ import com.nufena.app.ui.MachineScreen
 import com.nufena.app.ui.NufenaTheme
 import com.nufena.app.ui.Panel
 import com.nufena.app.ui.PanelHost
-import com.nufena.app.ui.SignInScreen
+import com.nufena.app.ui.DoorScreen
 import com.nufena.app.ui.Who
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -48,20 +48,27 @@ private fun Root() {
     var web by remember { mutableStateOf<String?>(null) }
     var who by remember { mutableStateOf<Who?>(null) }
     var whoTick by remember { mutableStateOf(0) }
+    var doorMessage by remember { mutableStateOf("") }
 
-    val google = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val data = res.data
-        val token = data?.getStringExtra("token").orEmpty()
-        val err = data?.getStringExtra("error").orEmpty()
+    val door = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
+        val token = res.data?.getStringExtra("token").orEmpty()
+        val err = res.data?.getStringExtra("error").orEmpty()
         if (token.isNotEmpty()) {
+            // SignInActivity already stored it; this is the same fact arriving here.
             Store.token = token
             signedIn = true
             gate = false
+            doorMessage = ""
             whoTick++
         } else if (err.isNotEmpty()) {
-            Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
+            doorMessage = err
         }
     }
+    val openDoor: () -> Unit = { door.launch(Intent(ctx, SignInActivity::class.java)) }
+
+    // A phone with no session opens the door once, on its own, the way the old build opened the
+    // browser: the person should not have to hunt for it.
+    LaunchedEffect(Unit) { if (!Store.signedIn()) openDoor() }
 
     LaunchedEffect(signedIn, whoTick) {
         if (!Store.signedIn()) { who = null; return@LaunchedEffect }
@@ -96,17 +103,17 @@ private fun Root() {
             val url = web!!
             LaunchedEffect(url) { web = null; ctx.startActivity(Intent(ctx, WebActivity::class.java).putExtra("url", url)) }
         }
-        gate && !signedIn -> SignInScreen(
-            onGoogle = { google.launch(Intent(ctx, GoogleActivity::class.java)) },
-            onSignedIn = { signedIn = true; gate = false; whoTick++ },
+        gate && !signedIn -> DoorScreen(
+            onOpen = openDoor,
             onSkip = { gate = false },
+            message = doorMessage,
         )
         else -> {
             ChatScreen(
                 vm = vm,
                 signedIn = signedIn,
                 who = who?.name?.ifEmpty { null } ?: who?.email.orEmpty(),
-                onSignIn = { gate = true },
+                onSignIn = openDoor,
                 onOpenPanel = { panel = it },
                 onOpenMachine = { machine = it },
                 onOpenWeb = { web = it },
@@ -124,7 +131,7 @@ private fun Root() {
                     who = who,
                     onClose = { panel = null },
                     onGo = { panel = it },
-                    onSignIn = { panel = null; gate = true },
+                    onSignIn = { panel = null; openDoor() },
                     onSignOut = {
                         Store.signOut()
                         signedIn = false

@@ -1,0 +1,148 @@
+package com.nufena.app
+
+import android.annotation.SuppressLint
+import android.content.Intent
+import android.graphics.Bitmap
+import android.net.Uri
+import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
+import android.webkit.CookieManager
+import android.webkit.WebResourceError
+import android.webkit.WebResourceRequest
+import android.webkit.WebSettings
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import androidx.activity.ComponentActivity
+import org.json.JSONObject
+import java.net.URLDecoder
+
+/**
+ * The door. Sign-in is the site's own page, loaded live, so the form on the phone is always the form
+ * the server expects - there is no second copy of it in this app to fall out of date.
+ *
+ * The page keeps its session in its own storage under nufena.token. The moment that appears, this
+ * activity lifts it into the app's native store and closes; from there the chat is drawn by the app
+ * and the session survives a restart without asking again. That is the bug the old build had: the
+ * browser it opened kept the session and the app never saw it.
+ *
+ * If the live page cannot load at all, the copy packaged in the APK is shown instead, generated from
+ * the served index.html. It is a fallback for no network, never the source of the form.
+ */
+class SignInActivity : ComponentActivity() {
+    private lateinit var web: WebView
+    private val handler = Handler(Looper.getMainLooper())
+    private var done = false
+    private var pollRun = 0
+    private var triedFallback = false
+
+    @SuppressLint("SetJavaScriptEnabled")
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        web = WebView(this)
+        val s: WebSettings = web.settings
+        s.javaScriptEnabled = true
+        s.domStorageEnabled = true
+        s.databaseEnabled = true
+        s.mediaPlaybackRequiresUserGesture = false
+        s.loadWithOverviewMode = true
+        s.useWideViewPort = true
+        CookieManager.getInstance().setAcceptCookie(true)
+        CookieManager.getInstance().setAcceptThirdPartyCookies(web, true)
+
+        web.webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String?, favicon: Bitmap?) {
+                if (url != null) takeTokenFromUrl(url)
+            }
+
+            override fun onPageFinished(view: WebView, url: String?) {
+                startPolling()
+            }
+
+            override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
+                if (request.isForMainFrame) loadBundled()
+            }
+
+            override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
+                val url = request.url.toString()
+                if (url.startsWith("http")) return false
+                runCatching { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                return true
+            }
+        }
+        setContentView(web)
+        web.loadUrl(LIVE)
+        startPolling()
+    }
+
+    /** Google's return puts the token in the fragment, before the page's own storage exists. */
+    private fun takeTokenFromUrl(url: String) {
+        if (!url.startsWith(LIVE.trimEnd('/'))) return
+        Regex("[#&]t=([^&]+)").find(url)?.groupValues?.get(1)?.let { raw ->
+            finishWith(URLDecoder.decode(raw, "UTF-8"))
+        }
+    }
+
+    private fun startPolling() {
+        pollRun++
+        val run = pollRun
+        handler.postDelayed(object : Runnable {
+            override fun run() {
+                if (done || run != pollRun) return
+                web.evaluateJavascript(
+                    "(function(){try{return JSON.stringify({t:localStorage.getItem('nufena.token')||''," +
+                        "n:localStorage.getItem('nufena.name')||'',e:localStorage.getItem('nufena.email')||''})}catch(e){return ''}})()",
+                ) { value ->
+                    if (done) return@evaluateJavascript
+                    val raw = value?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"")?.replace("\\\\", "\\")
+                    val obj = runCatching { JSONObject(raw ?: "") }.getOrNull()
+                    val token = obj?.optString("t").orEmpty()
+                    if (token.isNotEmpty() && token != "null") {
+                        if (obj?.optString("n").orEmpty().isNotEmpty()) Store.name = obj!!.optString("n")
+                        if (obj?.optString("e").orEmpty().isNotEmpty()) Store.email = obj!!.optString("e")
+                        finishWith(token)
+                    } else {
+                        handler.postDelayed(this, 600)
+                    }
+                }
+            }
+        }, 600)
+    }
+
+    private fun loadBundled() {
+        if (triedFallback || done) return
+        triedFallback = true
+        val html = runCatching { assets.open("index.html").bufferedReader().readText() }.getOrNull()
+        if (html == null) {
+            setResult(RESULT_OK, Intent().putExtra("error", "The sign-in page did not load and no copy is packaged."))
+            finish()
+            return
+        }
+        web.loadDataWithBaseURL(LIVE, html, "text/html", "utf-8", null)
+    }
+
+    private fun finishWith(token: String) {
+        if (done) return
+        done = true
+        handler.removeCallbacksAndMessages(null)
+        Store.token = token
+        setResult(RESULT_OK, Intent().putExtra("token", token))
+        finish()
+    }
+
+    override fun onBackPressed() {
+        if (web.canGoBack()) web.goBack() else {
+            setResult(RESULT_CANCELED)
+            finish()
+        }
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        super.onDestroy()
+    }
+
+    companion object {
+        const val LIVE = "https://nufena.github.io/"
+    }
+}
