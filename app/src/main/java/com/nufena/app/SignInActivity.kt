@@ -5,6 +5,7 @@ import android.content.Intent
 import android.graphics.Bitmap
 import android.net.Uri
 import android.os.Bundle
+import android.os.SystemClock
 import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
@@ -35,6 +36,8 @@ class SignInActivity : ComponentActivity() {
     private var done = false
     private var pollRun = 0
     private var triedFallback = false
+    private var tokenSeen = ""
+    private var tokenSeenAt = 0L
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -95,18 +98,26 @@ class SignInActivity : ComponentActivity() {
         handler.postDelayed(object : Runnable {
             override fun run() {
                 if (done || run != pollRun) return
-                web.evaluateJavascript(
-                    "(function(){try{return JSON.stringify({t:localStorage.getItem('nufena.token')||''," +
-                        "n:localStorage.getItem('nufena.name')||'',e:localStorage.getItem('nufena.email')||''})}catch(e){return ''}})()",
-                ) { value ->
+                web.evaluateJavascript(POLL_JS) { value ->
                     if (done) return@evaluateJavascript
                     val raw = value?.trim()?.removeSurrounding("\"")?.replace("\\\"", "\"")?.replace("\\\\", "\\")
                     val obj = runCatching { JSONObject(raw ?: "") }.getOrNull()
                     val token = obj?.optString("t").orEmpty()
                     if (token.isNotEmpty() && token != "null") {
-                        if (obj?.optString("n").orEmpty().isNotEmpty()) Store.name = obj!!.optString("n")
-                        if (obj?.optString("e").orEmpty().isNotEmpty()) Store.email = obj!!.optString("e")
-                        finishWith(token)
+                        // The page shows a new account its recovery code once, and says it is the only
+                        // way back in. Closing on the token alone would throw that away before it could
+                        // be read, so the door stays up while the page still holds the code on screen.
+                        if (tokenSeen.isEmpty()) {
+                            tokenSeen = token
+                            tokenSeenAt = SystemClock.elapsedRealtime()
+                            if (obj?.optString("n").orEmpty().isNotEmpty()) Store.name = obj!!.optString("n")
+                            if (obj?.optString("e").orEmpty().isNotEmpty()) Store.email = obj!!.optString("e")
+                            Store.token = token
+                        }
+                        val gateOpen = obj?.optInt("o") == 1
+                        val waited = SystemClock.elapsedRealtime() - tokenSeenAt
+                        if (!gateOpen || waited > CODE_WAIT_MS) finishWith(tokenSeen)
+                        else handler.postDelayed(this, 600)
                     } else {
                         handler.postDelayed(this, 600)
                     }
@@ -151,5 +162,20 @@ class SignInActivity : ComponentActivity() {
 
     companion object {
         const val LIVE = "https://nufena.github.io/"
+
+        /** Long enough to read the code and write it down; the page's Done closes it sooner. */
+        private const val CODE_WAIT_MS = 180_000L
+
+        /**
+         * Reads the session the page keeps, and whether the page still has its gate open. A gate
+         * that is open with the code box visible is a person who has not written the code down yet.
+         */
+        private const val POLL_JS =
+            "(function(){try{var g=document.getElementById('gate');" +
+                "var c=document.getElementById('codeShown');var v=document.getElementById('codeValue');" +
+                "var code=(c&&!c.hidden&&v)?v.textContent:'';" +
+                "return JSON.stringify({t:localStorage.getItem('nufena.token')||''," +
+                "n:localStorage.getItem('nufena.name')||'',e:localStorage.getItem('nufena.email')||''," +
+                "o:(g&&!g.hidden)?1:0,c:code})}catch(e){return ''}})()"
     }
 }
