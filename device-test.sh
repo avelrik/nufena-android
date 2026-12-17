@@ -26,21 +26,20 @@ shot 03-panel
 tap 462 650 3
 shot 04-signup-mode
 
-tap 540 340 1
+tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd
 shot 05-username-typed
-tap 540 465 1
+tap 540 519 1
 adb shell input text "$PASSWORD"; hidekbd
 shot 06-both-typed
 
-tap 540 340 1
-adb shell input keyevent 66
-sleep 10
+tap 206 759
+sleep 12
 shot 07-recovery-code
 
-tap 206 815 3; shot 08a-after-done
-tap 206 870 3; shot 08b-after-done
-tap 206 760 3; sleep 3; shot 09-after-done
+tap 206 1000 3; shot 08a-after-done
+tap 206 1060 3; shot 08b-after-done
+tap 206 950 3; sleep 3; shot 09-after-done
 
 tap 400 1780 2
 adb shell input text 'What%sis%s17%stimes%s23'
@@ -66,7 +65,7 @@ tap 190 244 3
 shot 15-panel-again
 tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd
-tap 540 512 1
+tap 540 519 1
 adb shell input text "$PASSWORD"; hidekbd
 shot 16-signin-filled
 tap 206 650 12
