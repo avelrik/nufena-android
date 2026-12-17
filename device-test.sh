@@ -58,11 +58,12 @@ sleep 25
 shot 01-door-live-page
 adb shell dumpsys window | grep -E 'mCurrentFocus' || true
 
-# The door is the site itself: open its sign-in panel.
-tap_any "Sign in to keep this chat" "Sign in"
+# The door is the site itself. Its controls carry aria-labels, and those are the only things the
+# page exposes to Android's accessibility tree, so the account control is the way in.
+tap_any "Chats, files and settings" "Sign in to keep this chat"
 sleep 3
-shot 02-signin-panel
-dump; head -c 2500 ui.xml || true
+shot 02-account-panel
+dump; head -c 3000 ui.xml || true
 
 # Switch the panel to creating an account.
 tap_any "Create an account"
