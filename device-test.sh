@@ -62,14 +62,23 @@ sleep 2
 launch
 sleep 26
 shot 15-signed-out
+tap 990 224 4
 shot 16-door
 tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd
+shot 16b-username
 tap 540 519 1
 adb shell input text "$PASSWORD"; hidekbd
 shot 17-filled
 tap 206 650 14
 shot 18-signed-in
+
+# A session restored on the first relaunch can be a cached render, so relaunch a second time.
+adb shell am force-stop $PKG
+sleep 2
+launch
+sleep 26
+shot 19-relaunch-again
 
 adb logcat -d -v time -s NufenaWire:V NufenaDoor:V AndroidRuntime:E > logcat-wire.txt || true
 adb logcat -d -v time -t 20000 > logcat-full.txt || true
