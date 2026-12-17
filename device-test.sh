@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# The walk: create an account on the live door inside the app, take the recovery code, land in the
-# native chat, restart, sign out, sign in again. Coordinates are device pixels measured off a
-# 728x1578 screenshot of a 1080x2340 device (scale 1080/728 = 1.4835).
+# The walk, with the submit button at the position the filled form actually shows.
 set -x
 
 PKG=com.nufena.app
@@ -23,38 +21,32 @@ tap() { echo "tap $1 $2"; adb shell input tap "$1" "$2"; sleep "${3:-2}"; }
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 25
 shot 01-door
-
-tap 935 222 3          # account control in the site header -> drawer
+tap 935 222 3
 shot 02-drawer
-tap 200 243 3          # Sign in -> panel
+tap 200 243 3
 shot 03-panel
-tap 709 338 2          # Create account tab
+tap 709 338 2
 shot 04-create-tab
-tap 498 540 1          # email field
+tap 498 540 1
 adb shell input text "$USERNAME"
 sleep 1
-tap 498 725 1          # password field
+tap 498 725 1
 adb shell input text "$PASSWORD"
 sleep 1
 shot 05-filled
-tap 498 892 8          # Create account (submit)
-shot 06-recovery-code
-tap 498 892 6          # Done
-shot 07-native-chat
+tap 498 1086 10        # Create account, at the position the filled form shows it
+shot 06-after-create
+tap 498 1086 6         # Done on the recovery-code panel
+shot 07-after-done
+adb shell dumpsys window | grep -E 'mCurrentFocus' || true
 
-# Restart: the session must survive without the browser page.
 adb shell am force-stop $PKG
 sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 20
 shot 08-after-restart
-
-# Sign out, then sign in again on the live door.
 tap 935 222 3
-shot 09-drawer-signed-in
-tap 200 243 3
-shot 10-account-panel
-adb shell dumpsys window | grep -E 'mCurrentFocus' || true
+shot 09-drawer-after-restart
 
 adb logcat -d -v time -s NufenaWire:V AndroidRuntime:E > logcat-wire.txt || true
 adb logcat -d -v time -t 20000 > logcat-full.txt || true
