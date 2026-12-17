@@ -5,6 +5,9 @@ set -x
 PKG=com.nufena.app
 STAMP=$(date +%m%d%H%M)
 USERNAME="nufenatest$STAMP"
+# The live form's create mode asks for an email address and refuses a bare username, so the walk
+# needs an address the form will accept. Set DOOR_EMAIL to run the full walk.
+EMAIL="${DOOR_EMAIL:-}"
 PASSWORD="NufenaTest2026"
 
 adb wait-for-device
@@ -28,7 +31,7 @@ shot 03-panel
 tap 709 338 2
 shot 04-create-tab
 tap 498 540 1
-adb shell input text "$USERNAME"
+adb shell input text "${EMAIL:-$USERNAME}"
 sleep 1
 tap 498 725 1
 adb shell input text "$PASSWORD"
