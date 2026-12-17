@@ -12,6 +12,11 @@ done
 adb install -r nufena.apk || { echo "INSTALL FAILED"; exit 0; }
 adb logcat -c || true
 
+shot(){ adb exec-out screencap -p > "shot-$1.png"; }
+tap(){ echo "TAP $1 $2"; adb shell input tap "$1" "$2"; sleep "${3:-2}"; }
+hidekbd(){ adb shell input keyevent 4; sleep 1; }
+launch(){ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; }
+
 if [ -f cap-mode ]; then
   # The 180-second cap: create an account, leave the code on screen, and let the door close itself.
   # Every action is followed by a screenshot before the next one, and nothing here sends BACK.
@@ -43,10 +48,6 @@ if [ -f cap-mode ]; then
   echo "CAP FINISHED"
   exit 0
 fi
-shot(){ adb exec-out screencap -p > "shot-$1.png"; }
-tap(){ echo "TAP $1 $2"; adb shell input tap "$1" "$2"; sleep "${3:-2}"; }
-hidekbd(){ adb shell input keyevent 4; sleep 1; }
-launch(){ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1; }
 
 launch
 sleep 25
