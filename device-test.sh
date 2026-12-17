@@ -63,10 +63,12 @@ launch
 sleep 26
 shot 15-signed-out
 tap 990 224 4
-shot 16-door
+shot 16-drawer
+tap 190 244 4
+shot 16b-gate
 tap 540 386 1
 adb shell input text "$USERNAME"; hidekbd
-shot 16b-username
+shot 16c-username
 tap 540 519 1
 adb shell input text "$PASSWORD"; hidekbd
 shot 17-filled
