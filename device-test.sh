@@ -11,6 +11,38 @@ for _ in $(seq 1 60); do
 done
 adb install -r nufena.apk || { echo "INSTALL FAILED"; exit 0; }
 adb logcat -c || true
+
+if [ -f cap-mode ]; then
+  # The 180-second cap: create an account, leave the code on screen, and let the door close itself.
+  # Every action is followed by a screenshot before the next one, and nothing here sends BACK.
+  launch
+  sleep 25
+  shot cap-01-app
+  tap 990 224 4
+  shot cap-02-drawer
+  tap 190 244 4
+  shot cap-03-gate
+  tap 462 650 3
+  shot cap-04-create-mode
+  tap 540 386 1
+  adb shell input text "$USERNAME"; hidekbd
+  shot cap-05-username
+  tap 540 519 1
+  adb shell input text "$PASSWORD"; hidekbd
+  shot cap-06-both
+  tap 206 759 6
+  shot cap-07-code-t0
+  sleep 55; shot cap-08-t55
+  sleep 55; shot cap-09-t110
+  sleep 55; shot cap-10-t165
+  sleep 25; shot cap-11-t190
+  sleep 20; shot cap-12-t210
+  adb logcat -d -v time -s NufenaDoor:V NufenaWire:V AndroidRuntime:E > logcat-wire.txt || true
+  adb logcat -d -v time -t 20000 > logcat-full.txt || true
+  echo "CAP ACCOUNT $USERNAME"
+  echo "CAP FINISHED"
+  exit 0
+fi
 shot(){ adb exec-out screencap -p > "shot-$1.png"; }
 tap(){ echo "TAP $1 $2"; adb shell input tap "$1" "$2"; sleep "${3:-2}"; }
 hidekbd(){ adb shell input keyevent 4; sleep 1; }
