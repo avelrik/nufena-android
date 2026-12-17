@@ -45,6 +45,9 @@ class SignInActivity : ComponentActivity() {
         s.domStorageEnabled = true
         s.databaseEnabled = true
         s.mediaPlaybackRequiresUserGesture = false
+        // The door must never be a remembered copy: a cached page is how a person ends up typing
+        // into a form the server no longer has.
+        s.cacheMode = WebSettings.LOAD_NO_CACHE
         s.loadWithOverviewMode = true
         s.useWideViewPort = true
         CookieManager.getInstance().setAcceptCookie(true)
@@ -56,6 +59,7 @@ class SignInActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
+                android.util.Log.d("NufenaDoor", "door=live url=" + url)
                 startPolling()
             }
 
@@ -71,6 +75,8 @@ class SignInActivity : ComponentActivity() {
             }
         }
         setContentView(web)
+        // A stale cache would keep the door on an old form even after the site is fixed.
+        web.clearCache(true)
         web.loadUrl(LIVE)
         startPolling()
     }
@@ -118,6 +124,7 @@ class SignInActivity : ComponentActivity() {
             finish()
             return
         }
+        android.util.Log.d("NufenaDoor", "door=fallback bundled copy in use")
         web.loadDataWithBaseURL(LIVE, html, "text/html", "utf-8", null)
     }
 

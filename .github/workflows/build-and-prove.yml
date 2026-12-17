@@ -34,6 +34,17 @@ jobs:
             echo "No keystore secret: the release build will be signed with the debug key."
           fi
 
+      - name: The bundled door must be the page the site serves
+        run: |
+          curl -sS -m 30 "https://nufena.github.io/index.html" -o /tmp/live-index.html
+          live=$(md5sum /tmp/live-index.html | cut -d" " -f1)
+          bundled=$(md5sum app/src/main/assets/index.html | cut -d" " -f1)
+          echo "live=$live bundled=$bundled"
+          if [ "$live" != "$bundled" ]; then
+            echo "::error::The fallback page in the APK is not the page the site serves. Regenerate it: curl -sS https://nufena.github.io/index.html -o app/src/main/assets/index.html"
+            exit 1
+          fi
+
       - name: Build the release APK
         env:
           KEYSTORE_PATH: ${{ github.workspace }}/app/keystore.jks
