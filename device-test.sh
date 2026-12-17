@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drive the installed Nufena app on the emulator and photograph each step.
-# Run from the repository root, next to nufena.apk.
+# The door is the live site page, so this signs up the way a person would, on the page itself.
 set -x
 
 PKG=com.nufena.app
@@ -25,7 +25,6 @@ dump() {
   echo "--- ui dump: $(wc -c < ui.xml 2>/dev/null) bytes"
 }
 
-# Tap the centre of the first node whose text or content-desc contains any of the given phrases.
 tap_any() {
   dump
   for phrase in "$@"; do
@@ -41,6 +40,11 @@ tap_any() {
   return 1
 }
 
+type_into() {
+  tap_any "$@" || return 1
+  sleep 1
+}
+
 shot() { adb exec-out screencap -p > "shot-$1.png"; ls -l "shot-$1.png"; }
 
 wait_for_boot || { shot 00-no-boot; exit 0; }
@@ -53,70 +57,75 @@ adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
 sleep 25
 shot 01-door-live-page
 adb shell dumpsys window | grep -E 'mCurrentFocus' || true
-dump; head -c 3000 ui.xml || true
 
-# The form is the live site: a username, a password, Create account, and the Google button.
-tap_any "Username" "username" "Type your username"
-sleep 1
+# The door is the site itself: open its sign-in panel.
+tap_any "Sign in to keep this chat" "Sign in"
+sleep 3
+shot 02-signin-panel
+dump; head -c 2500 ui.xml || true
+
+# Switch the panel to creating an account.
+tap_any "Create an account"
+sleep 2
+shot 03-create-mode
+
+type_into "your username" "Username"
 adb shell input text "$USERNAME"
 sleep 1
-tap_any "Password" "password" "Type your password"
-sleep 1
+type_into "Your password" "Password"
 adb shell input text "$PASSWORD"
 sleep 1
-shot 02-filled
-tap_any "Create account" "Create" "Sign up"
-sleep 6
-shot 03-after-create
-dump; head -c 3000 ui.xml || true
+shot 04-filled
 
-# The recovery code is shown once; Done is the only way out of it.
-tap_any "Done" "done"
-sleep 5
-shot 04-after-done
+tap_any "Create account"
+sleep 8
+shot 05-recovery-code
+dump; head -c 2500 ui.xml || true
+
+tap_any "Done"
+sleep 6
+shot 06-native-chat
 dump; head -c 2000 ui.xml || true
 
-# Signed in: the native chat, not the site.
-tap_any "message box" "Ask Nufena anything"
+# A question, to prove the native chat is the thing running now.
+tap_any "message box" "Draw a fox in the snow"
 sleep 2
-adb shell input text "What%sist%s17%s*%s23"
+adb shell input text "What%sis%s17%s*%s23"
 sleep 2
-shot 05-typed
+shot 07-typed
 tap_any "Send"
 sleep 25
-shot 06-answer
+shot 08-answer
 
-# Restart with the app's own storage: the session has to survive without the browser.
+# Restart: the session has to survive without the browser page.
 adb shell am force-stop $PKG
 sleep 2
 adb shell monkey -p $PKG -c android.intent.category.LAUNCHER 1
-sleep 18
-shot 07-reopened
+sleep 20
+shot 09-reopened
 dump; head -c 2000 ui.xml || true
 
-# Sign out, then sign in again with the same account.
-tap_any "Menu" "Open navigation menu"
+# Sign out, then sign in again on the live page.
+tap_any "Menu" "Open navigation menu" "Chats, files and settings"
 sleep 2
 tap_any "Account"
 sleep 2
-shot 08-account
+shot 10-account
 tap_any "Sign out"
-sleep 4
-shot 09-signed-out
+sleep 5
+shot 11-signed-out
 tap_any "Open the sign-in page" "Sign in"
 sleep 8
-shot 10-door-again
-tap_any "Username" "username" "Type your username"
-sleep 1
+shot 12-door-again
+type_into "your username" "Username"
 adb shell input text "$USERNAME"
 sleep 1
-tap_any "Password" "password" "Type your password"
-sleep 1
+type_into "Your password" "Password"
 adb shell input text "$PASSWORD"
 sleep 1
-tap_any "Sign in" "Log in"
-sleep 8
-shot 11-signed-in-again
+tap_any "Sign in"
+sleep 10
+shot 13-signed-in-again
 dump; head -c 2000 ui.xml || true
 
 adb logcat -d -v time -s NufenaWire:V AndroidRuntime:E > logcat-wire.txt || true
