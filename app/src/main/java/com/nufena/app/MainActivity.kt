@@ -43,6 +43,12 @@ class MainActivity : ComponentActivity() {
         }
         setContent { NufenaTheme { Root() } }
     }
+
+    override fun onResume() {
+        super.onResume()
+        QuickBubbleService.recheck()
+    }
+
 }
 
 @Composable

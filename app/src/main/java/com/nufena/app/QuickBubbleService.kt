@@ -1,9 +1,9 @@
 package com.nufena.app
 
+import android.app.AppOpsManager
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
-import android.app.PendingIntent
 import android.app.Service
 import android.content.Intent
 import android.graphics.Color
@@ -11,6 +11,8 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
+import android.os.Handler
+import android.os.Looper
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -24,11 +26,23 @@ import kotlin.math.abs
 class QuickBubbleService : Service() {
     private var bubble: View? = null
     private lateinit var windows: WindowManager
+    private val main = Handler(Looper.getMainLooper())
+    private val ops by lazy { getSystemService(AppOpsManager::class.java) }
+    private var stopping = false
+    private val watch = AppOpsManager.OnOpChangedListener { _, pkg ->
+        if (pkg == packageName) main.post { checkOverlay() }
+    }
+    private val tick = object : Runnable {
+        override fun run() {
+            if (!checkOverlay()) return
+            main.postDelayed(this, 1000)
+        }
+    }
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == STOP || !DevicePermissionGate.granted(this, DeviceAction.SHOW_FLOATING_CONTROL)) {
-            stopSelf()
+            stopOverlay()
             return START_NOT_STICKY
         }
         if (bubble != null) return START_NOT_STICKY
@@ -37,7 +51,10 @@ class QuickBubbleService : Service() {
         startForeground(81, notification())
         if (!runCatching { addBubble() }.isSuccess) {
             _failure.value = "Android wouldn't show the floating control. The in-app stopwatch still works."
-            stopSelf()
+            stopOverlay()
+        } else {
+            runCatching { ops.startWatchingMode(AppOpsManager.OPSTR_SYSTEM_ALERT_WINDOW, packageName, watch) }
+            main.postDelayed(tick, 1000)
         }
         return START_NOT_STICKY
     }
@@ -48,11 +65,27 @@ class QuickBubbleService : Service() {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, "Nufena floating control", NotificationManager.IMPORTANCE_LOW))
             Notification.Builder(this, CHANNEL)
         } else Notification.Builder(this)
-        val dismiss = PendingIntent.getService(this, 81,
-            Intent(this, QuickBubbleService::class.java).setAction(STOP), PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
-        return builder.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nufena floating control is on")
-            .setContentText("Tap the floating × or Stop to turn it off.").setOngoing(true)
-            .addAction(Notification.Action.Builder(null, "Stop", dismiss).build()).build()
+        return builder.setSmallIcon(android.R.drawable.ic_menu_compass).setContentTitle("Nufena floating control")
+            .setContentText("To turn it off, tap × on the pill or use Nufena Settings.")
+            .setOngoing(true).build()
+    }
+
+    private fun checkOverlay(): Boolean {
+        if (stopping) return false
+        if (!DevicePermissionGate.granted(this, DeviceAction.SHOW_FLOATING_CONTROL) || bubble?.isAttachedToWindow != true) {
+            stopOverlay()
+            return false
+        }
+        return true
+    }
+
+    private fun stopOverlay() {
+        stopping = true
+        _active.value = false
+        main.removeCallbacks(tick)
+        bubble?.let { runCatching { windows.removeView(it) } }
+        bubble = null
+        stopSelf()
     }
 
     private fun addBubble() {
@@ -107,11 +140,19 @@ class QuickBubbleService : Service() {
         }
         view.addView(control("N", "Open Nufena quick action") { openAction() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         view.addView(View(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dp(12), dp(48)))
-        view.addView(control("×", "Close Nufena floating control") { stopSelf() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        windows.addView(view, p)
+        view.addView(control("×", "Close Nufena floating control") { stopOverlay() }, LinearLayout.LayoutParams(dp(48), dp(48)))
         bubble = view
         current = this
-        _active.value = true
+        view.addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+            override fun onViewAttachedToWindow(v: View) {
+                if (!stopping && DevicePermissionGate.granted(this@QuickBubbleService, DeviceAction.SHOW_FLOATING_CONTROL)) _active.value = true
+            }
+            override fun onViewDetachedFromWindow(v: View) {
+                _active.value = false
+                if (!stopping) main.post { stopOverlay() }
+            }
+        })
+        windows.addView(view, p)
     }
 
     private fun showShortcut(show: Boolean) {
@@ -137,6 +178,9 @@ class QuickBubbleService : Service() {
     }
 
     override fun onDestroy() {
+        stopping = true
+        main.removeCallbacksAndMessages(null)
+        runCatching { ops.stopWatchingMode(watch) }
         bubble?.let { runCatching { windows.removeView(it) } }
         bubble = null
         if (current === this) {
@@ -156,6 +200,7 @@ class QuickBubbleService : Service() {
         internal val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active
         private val _failure = kotlinx.coroutines.flow.MutableStateFlow("")
         internal val failure: kotlinx.coroutines.flow.StateFlow<String> = _failure
+        internal fun recheck() { current?.checkOverlay() }
         internal fun quickActionForeground(visible: Boolean) { current?.showShortcut(!visible) }
         private const val CHANNEL = "nufena_quick_bubble"
         private const val STOP = "com.nufena.app.stop_quick_bubble"

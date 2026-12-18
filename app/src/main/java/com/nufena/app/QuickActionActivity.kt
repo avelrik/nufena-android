@@ -1,5 +1,6 @@
 package com.nufena.app
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -17,7 +18,7 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -26,21 +27,22 @@ import com.nufena.app.ui.StopwatchPilot
 
 /** Typed text is matched locally against a fixed, single-action vocabulary and never sent out. */
 class QuickActionActivity : ComponentActivity() {
+    private var request by mutableStateOf(0)
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         setContent {
             NufenaTheme {
-                var input by rememberSaveable { mutableStateOf("") }
+                var input by remember(request) { mutableStateOf("") }
                 Surface(Modifier.fillMaxSize()) {
                     Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
                         Text("Nufena quick action", style = MaterialTheme.typography.titleLarge)
-                        TextButton(onClick = { finish() }) { Text("Close") }
+                        TextButton(onClick = { input = ""; finish() }) { Text("Close") }
                         OutlinedTextField(value=input, onValueChange={ if (it.length <= 100) input=it },
                             singleLine=true, label={ Text("Type an action") }, placeholder={ Text("Start stopwatch") },
                             modifier=Modifier.fillMaxWidth())
                         val match = input.trim().lowercase().replace(Regex("\\s+"), " ") in SUPPORTED
                         when {
-                            match -> StopwatchPilot()
+                            match -> StopwatchPilot(showOutcome = false)
                             input.isBlank() -> Text("Try: Start stopwatch", Modifier.padding(top=8.dp))
                             else -> Text("This pilot only starts the stopwatch in Clock. It can't control games or other apps.", Modifier.padding(top=8.dp))
                         }
@@ -49,6 +51,11 @@ class QuickActionActivity : ComponentActivity() {
             }
         }
     }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        request++
+    }
+
     override fun onResume() {
         super.onResume()
         QuickBubbleService.quickActionForeground(true)

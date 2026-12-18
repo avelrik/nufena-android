@@ -28,7 +28,7 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".stopwatchqa"; versionNameSuffix = "-bubble-qa.4" }
+        debug { applicationIdSuffix = ".stopwatchqa"; versionNameSuffix = "-bubble-qa.5" }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
@@ -46,7 +46,7 @@ android {
 }
 
 androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
-    variant.outputs.forEach { it.versionCode.set(12) }
+    variant.outputs.forEach { it.versionCode.set(13) }
 }
 
 dependencies {

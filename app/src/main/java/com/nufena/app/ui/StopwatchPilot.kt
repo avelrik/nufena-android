@@ -28,7 +28,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 @Composable
-internal fun StopwatchPilot() {
+internal fun StopwatchPilot(showOutcome: Boolean = true) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val status by StopwatchService.status.collectAsState()
@@ -55,7 +55,7 @@ internal fun StopwatchPilot() {
             else if (clockIntent(context) == null) StopwatchService.publish(context, "I couldn't find a supported Clock app.", false)
             else explain = true
         }, enabled = !pending, modifier = Modifier.padding(top = 8.dp)) { Text("Start stopwatch") }
-        if (status.isNotBlank()) Text(status, modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
+        if (showOutcome && status.isNotBlank()) Text(status, modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
     }
     if (explain) AlertDialog(
         onDismissRequest = { explain = false },
