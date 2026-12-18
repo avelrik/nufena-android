@@ -395,8 +395,8 @@ private fun Composer(
         }
         Text("Ask in any language. The answer comes in the language you ask in.", color = FootInk, fontSize = 13.sp, lineHeight = 16.sp,
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp))
-        Text("The program runs in a public test environment, so do not share passwords or private files.", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
-        Text("Nufena runs on Cebalrai", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
+        Text("Programs run in a sandbox on our own machine, so do not paste passwords or private files into one.", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
+        Text("Answers come from partner models while Cebalrai is being built", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
         Box(Modifier.size(48.dp, 36.dp).clickable(onClick = onHelp).semantics { contentDescription = "What it costs" }, contentAlignment = Alignment.Center) {
             Surface(Modifier.size(20.dp), shape = CircleShape, color = Paper, border = BorderStroke(1.dp, ChipLine)) {
                 Box(contentAlignment = Alignment.Center) { Text("?", fontSize = 12.sp, color = FootInk) }
