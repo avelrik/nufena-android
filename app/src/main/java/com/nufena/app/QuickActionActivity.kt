@@ -3,6 +3,8 @@ package com.nufena.app
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -30,7 +32,7 @@ class QuickActionActivity : ComponentActivity() {
             NufenaTheme {
                 var input by rememberSaveable { mutableStateOf("") }
                 Surface(Modifier.fillMaxSize()) {
-                    Column(Modifier.imePadding().padding(20.dp)) {
+                    Column(Modifier.imePadding().verticalScroll(rememberScrollState()).padding(20.dp)) {
                         Text("Nufena quick action", style = MaterialTheme.typography.titleLarge)
                         TextButton(onClick = { finish() }) { Text("Close") }
                         OutlinedTextField(value=input, onValueChange={ if (it.length <= 100) input=it },
