@@ -56,6 +56,31 @@ def normal(text):
     return ''.join(re.findall(r'[a-z0-9]+', text.lower()))
 
 
+def primary_pixels(im, text):
+    w,h=im.size
+    px=im.load()
+    clusters=[]
+    for y in range(0,h,2):
+        if sum(px[x,y] == (161,92,0) for x in range(0,w,4))*4 < w*.52:
+            continue
+        if not clusters or y-clusters[-1][-1] > 6:
+            clusters.append([])
+        clusters[-1].append(y)
+    matches=[]
+    from PIL import ImageOps
+    for group in clusters:
+        if len(group)<16:
+            continue
+        ya,yb=group[0],group[-1]+2
+        box=(w//4,ya+4,3*w//4,yb-4)
+        image=ImageOps.invert(im.crop(box).convert('L')).point(lambda p: 0 if p<55 else 255)
+        data=io.BytesIO(); image.save(data,format='PNG')
+        result=subprocess.run(['tesseract','stdin','stdout','--psm','7'],input=data.getvalue(),capture_output=True,check=True)
+        if normal(result.stdout.decode())==normal(text):
+            matches.append(box)
+    return matches
+
+
 def expected(label, text, region=None, exact=False, save=True, timeout=16):
     end = time.monotonic() + timeout
     while True:
@@ -75,6 +100,8 @@ def expected(label, text, region=None, exact=False, save=True, timeout=16):
                     width = min(b[2] - b[0], box[2] - box[0])
                     if 0 <= b[1] - box[3] < 30 and overlap >= .70 * width and line + normal(below) == target:
                         found.append(box)
+        if not found and exact and text in ('Create account','Done'):
+            found = primary_pixels(im,text)
         found = list(set(found))
         if len(found) == 1:
             return found[0]
