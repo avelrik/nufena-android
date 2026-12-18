@@ -1,11 +1,7 @@
 package com.nufena.app.ui
 
-import android.accessibilityservice.AccessibilityServiceInfo
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
-import android.provider.Settings
-import android.view.accessibility.AccessibilityManager
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -26,6 +22,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.nufena.app.StopwatchService
+import com.nufena.app.DeviceAction
+import com.nufena.app.DevicePermissionGate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
@@ -42,9 +40,9 @@ internal fun StopwatchPilot() {
             scope.launch {
                 // Settings result codes are not permission results. Check the service Android actually enabled.
                 repeat(8) {
-                    if (enabled(context) && StopwatchService.connected == null) delay(175)
+                    if (DevicePermissionGate.granted(context, DeviceAction.START_STOPWATCH) && StopwatchService.connected == null) delay(175)
                 }
-                openClock(context, allowPress = enabled(context))
+                openClock(context, allowPress = DevicePermissionGate.granted(context, DeviceAction.START_STOPWATCH))
             }
         }
     }
@@ -53,7 +51,7 @@ internal fun StopwatchPilot() {
         Text("Open Clock and press Start on its stopwatch. No other phone actions are available here.",
             modifier = Modifier.padding(top = 6.dp), color = SecondaryInk)
         Button(onClick = {
-            if (enabled(context) && StopwatchService.connected != null) openClock(context, allowPress = true)
+            if (DevicePermissionGate.granted(context, DeviceAction.START_STOPWATCH) && StopwatchService.connected != null) openClock(context, allowPress = true)
             else if (clockIntent(context) == null) StopwatchService.publish(context, "I couldn't find a supported Clock app.", false)
             else explain = true
         }, enabled = !pending, modifier = Modifier.padding(top = 8.dp)) { Text("Start stopwatch") }
@@ -67,7 +65,7 @@ internal fun StopwatchPilot() {
             TextButton(onClick = {
                 explain = false
                 pending = true
-                runCatching { settings.launch(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)) }.onFailure {
+                runCatching { settings.launch(checkNotNull(DevicePermissionGate.settingsFor(context, DeviceAction.START_STOPWATCH))) }.onFailure {
                     pending = false
                     openClock(context, allowPress = false)
                 }
@@ -75,15 +73,6 @@ internal fun StopwatchPilot() {
         },
         dismissButton = { TextButton(onClick = { explain = false; openClock(context, allowPress = false) }) { Text("Open Clock only") } },
     )
-}
-
-private fun enabled(ctx: Context): Boolean {
-    val manager = ctx.getSystemService(AccessibilityManager::class.java) ?: return false
-    val target = ComponentName(ctx, StopwatchService::class.java)
-    return manager.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK).any { info ->
-        val service = info.resolveInfo?.serviceInfo ?: return@any false
-        ComponentName(service.packageName, service.name) == target
-    }
 }
 
 private fun clockIntent(ctx: Context) = StopwatchService.CLOCKS.firstNotNullOfOrNull { pkg ->
@@ -107,7 +96,7 @@ private fun openClock(ctx: Context, allowPress: Boolean) {
         return
     }
     if (!armed) {
-        StopwatchService.publish(ctx, if (!allowPress) "I opened Clock. I couldn't start the stopwatch because Accessibility wasn't enabled."
+        StopwatchService.publish(ctx, if (!allowPress) checkNotNull(DeviceAction.START_STOPWATCH.blocked)
             else "I opened Clock, but couldn't start a new stopwatch action. The service may still be starting.")
     }
 }

@@ -1,8 +1,6 @@
 package com.nufena.app.ui
 
 import android.content.Intent
-import android.net.Uri
-import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Column
@@ -21,26 +19,28 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import com.nufena.app.QuickBubbleService
+import com.nufena.app.DeviceAction
+import com.nufena.app.DevicePermissionGate
 
 @Composable
 internal fun BubblePilot() {
     val ctx = LocalContext.current
     var notice by remember { mutableStateOf("") }
     val start: () -> Unit = {
-        if (Settings.canDrawOverlays(ctx)) {
+        if (DevicePermissionGate.granted(ctx, DeviceAction.SHOW_FLOATING_CONTROL)) {
             notice = runCatching {
                 ContextCompat.startForegroundService(ctx, Intent(ctx, QuickBubbleService::class.java))
                 "Use N to open the shortcut. Tap × to turn it off."
             }.getOrElse { "Android wouldn't start the floating control. The in-app stopwatch still works." }
-        } else notice = "Floating access wasn't enabled. The in-app stopwatch still works."
+        } else notice = checkNotNull(DeviceAction.SHOW_FLOATING_CONTROL.blocked)
     }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { start() }
     Column(Modifier.padding(top = 18.dp)) {
         Text("Floating control", style = MaterialTheme.typography.titleMedium)
         Text("Show a small shortcut over other apps. Tap N to type an action or × to stop it. Android only asks for this access when you turn it on.", Modifier.padding(top = 6.dp))
         Button(onClick = {
-            if (Settings.canDrawOverlays(ctx)) start() else runCatching {
-                request.launch(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:${ctx.packageName}")))
+            if (DevicePermissionGate.granted(ctx, DeviceAction.SHOW_FLOATING_CONTROL)) start() else runCatching {
+                request.launch(checkNotNull(DevicePermissionGate.settingsFor(ctx, DeviceAction.SHOW_FLOATING_CONTROL)))
             }.onFailure { notice = "Android couldn't open floating access settings. The in-app stopwatch still works." }
         }, modifier = Modifier.padding(top = 8.dp)) { Text("Turn on floating control") }
         TextButton(onClick = {

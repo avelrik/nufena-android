@@ -11,7 +11,6 @@ import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.os.Build
 import android.os.IBinder
-import android.provider.Settings
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -28,7 +27,7 @@ class QuickBubbleService : Service() {
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        if (intent?.action == STOP || !Settings.canDrawOverlays(this)) {
+        if (intent?.action == STOP || !DevicePermissionGate.granted(this, DeviceAction.SHOW_FLOATING_CONTROL)) {
             stopSelf()
             return START_NOT_STICKY
         }
