@@ -2,6 +2,7 @@ package com.nufena.app
 
 import android.content.Context
 import android.content.SharedPreferences
+import org.json.JSONObject
 import java.util.UUID
 
 /**
@@ -39,6 +40,32 @@ object Store {
         get() = sp.getString("visitor", "") ?: ""
 
     fun signedIn(): Boolean = token.isNotEmpty()
+
+    // The files a turn showed, kept beside the chat: reopening a conversation has to offer the same
+    // cards, or the answer points at a control that is not there any more. Keyed by the question that
+    // produced them, so a turn keeps its own files when the saved conversation is drawn again.
+    private fun fileKey(conv: String, question: String) =
+        conv + "\u0000" + question.trim().take(200)
+
+    fun rememberTurnFiles(conv: String, question: String, cardsJson: String) {
+        if (conv.isEmpty() || question.isBlank() || cardsJson.isEmpty()) return
+        val key = "files:" + conv
+        val box = runCatching { JSONObject(sp.getString(key, "") ?: "") }.getOrNull() ?: JSONObject()
+        box.put(fileKey(conv, question), cardsJson)
+        val order = (sp.getString("files.order", "") ?: "").split('\u0000')
+            .filter { it.isNotEmpty() }.toMutableList()
+        order.remove(conv); order.add(conv)
+        var e = sp.edit()
+        while (order.size > 30) e = e.remove("files:" + order.removeAt(0))
+        e.putString(key, box.toString()).putString("files.order", order.joinToString("\u0000")).apply()
+    }
+
+    fun turnFiles(conv: String, question: String): String {
+        if (conv.isEmpty() || question.isBlank()) return ""
+        return runCatching {
+            JSONObject(sp.getString("files:" + conv, "") ?: "").optString(fileKey(conv, question))
+        }.getOrNull().orEmpty()
+    }
 
     fun signOut() {
         sp.edit().remove("token").remove("email").remove("name").remove("conversation").apply()

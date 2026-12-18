@@ -12,6 +12,7 @@ import okhttp3.Call
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.RequestBody.Companion.toRequestBody
 import org.json.JSONObject
+import org.json.JSONArray
 import java.net.URLEncoder
 
 /**
@@ -179,13 +180,11 @@ class ChatViewModel : ViewModel() {
                 if (t.isNotBlank()) main.post { turn.answer = t }
             }
             "files" -> main.post {
-                val arr = d.optJSONArray("files") ?: return@post
-                val list = ArrayList<FileItem>()
-                for (i in 0 until arr.length()) {
-                    val f = arr.optJSONObject(i) ?: continue
-                    list.add(FileItem(f.optString("name"), f.optString("url"), f.optBoolean("image"), f.optLong("bytes")))
+                val list = decodeFileCards(d.optJSONArray("files"))
+                if (list.isNotEmpty()) {
+                    turn.files = mergeFileCards(turn.files, list)
+                    Store.rememberTurnFiles(conversation, turn.question, encodeFileCards(list))
                 }
-                turn.files = list
             }
             "notice" -> {
                 val t = d.optString("text")
@@ -251,6 +250,8 @@ class ChatViewModel : ViewModel() {
                 } else if (current != null) {
                     val text = m.optString("text")
                     if (text.isNotEmpty()) current.answer = text
+                    val attached = decodeFileCards(m.optJSONArray("files"))
+                    if (attached.isNotEmpty()) current.files = mergeFileCards(current.files, attached)
                     val steps = m.optJSONArray("steps")
                     if (steps != null) for (j in 0 until steps.length()) {
                         val s = steps.optJSONObject(j) ?: continue
@@ -263,6 +264,14 @@ class ChatViewModel : ViewModel() {
                     }
                 }
             }
+            // A file card the server saved per message wins; otherwise the cards this device showed
+            // for that question come back, so the reopened turn still offers its files.
+            val docId = doc.optString("id", convId)
+            built.forEach { t ->
+                val kept = runCatching { JSONArray(Store.turnFiles(docId, t.question)) }.getOrNull()
+                val cards = decodeFileCards(kept)
+                if (cards.isNotEmpty()) t.files = mergeFileCards(t.files, cards)
+            }
             main.post {
                 conversation = convId
                 Store.conversation = convId
@@ -273,3 +282,32 @@ class ChatViewModel : ViewModel() {
         }.start()
     }
 }
+
+/** Only validated, actual links are file cards; prose that mentions a file is not an attachment. */
+internal fun decodeFileCards(files: JSONArray?): List<FileItem> = buildList {
+    if (files == null) return@buildList
+    for (i in 0 until files.length()) {
+        val f = files.optJSONObject(i) ?: continue
+        val name = f.optString("name", "").trim()
+        val raw = f.optString("url", "").trim()
+        if (name.isEmpty() || raw.isEmpty()) continue
+        val url = when {
+            raw.startsWith("/") && !raw.startsWith("//") -> Api.BASE + raw
+            raw.startsWith("https://", ignoreCase = true) -> raw
+            else -> continue
+        }
+        if (runCatching { java.net.URI(url) }.getOrNull()?.host.isNullOrBlank()) continue
+        add(FileItem(name, url, f.optBoolean("image"), f.optLong("bytes").coerceAtLeast(0)))
+    }
+}
+
+internal fun encodeFileCards(cards: List<FileItem>): String {
+    val arr = JSONArray()
+    cards.forEach { f ->
+        arr.put(JSONObject().put("name", f.name).put("url", f.url).put("image", f.image).put("bytes", f.bytes))
+    }
+    return arr.toString()
+}
+
+private fun mergeFileCards(old: List<FileItem>, new: List<FileItem>) =
+    (old + new).distinctBy { it.name to it.url }
