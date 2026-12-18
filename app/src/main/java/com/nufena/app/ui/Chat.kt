@@ -226,6 +226,21 @@ private fun TurnView(
             }
         }
 
+        turn.deviceSay?.let { line ->
+            Surface(color = Color.White, shape = RoundedCornerShape(10.dp), modifier = Modifier.fillMaxWidth().padding(top = 8.dp)) {
+                Column(Modifier.padding(12.dp)) {
+                    Text(line, style = MaterialTheme.typography.bodyMedium, color = Ink)
+                    if (turn.deviceAsk) {
+                        Text("The phone-actions switch is off, so this step was not done.",
+                            style = MaterialTheme.typography.bodySmall, color = Muted, modifier = Modifier.padding(top = 4.dp))
+                        TextButton(onClick = {
+                            runCatching { ctx.startActivity(android.content.Intent(android.provider.Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(android.content.Intent.FLAG_ACTIVITY_NEW_TASK)) }
+                        }) { Text("Turn on phone actions", color = Accent) }
+                    }
+                }
+            }
+        }
+
         if (turn.running && turn.steps.isNotEmpty()) {
             Column(Modifier.padding(top = 10.dp)) {
                 turn.goal?.let { Text(it, style = MaterialTheme.typography.labelMedium, color = Muted, modifier = Modifier.padding(bottom = 4.dp)) }

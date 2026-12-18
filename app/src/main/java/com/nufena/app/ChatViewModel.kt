@@ -202,9 +202,47 @@ class ChatViewModel : ViewModel() {
                 val url = d.optString("url")
                 if (url.isNotEmpty()) main.post { turn.liveUrl = url }
             }
+            "device" -> deviceStep(turn, d)
             "model" -> relay(d)
             else -> Unit
         }
+    }
+
+    /**
+     * A phone step from the worker: say the sentence, do the one thing, answer with what actually
+     * happened. A step with no sentence is refused, and so is one asked for while the phone-actions
+     * switch is off - the person sees why instead of a silence.
+     */
+    private fun deviceStep(turn: Turn, d: JSONObject) {
+        val id = d.optString("id")
+        val op = d.optString("op")
+        val say = d.optString("say").trim()
+        val args = d.optJSONObject("args") ?: JSONObject()
+        if (say.isNotEmpty()) main.post { turn.deviceSay = say }
+        if (say.isEmpty()) {
+            answerDevice(id, op, false, null, "nothing said what this step was about to do, so it was not done")
+            return
+        }
+        val service = DeviceActionService.connected
+        if (service == null) {
+            main.post { turn.deviceAsk = true }
+            answerDevice(id, op, false, null, "the phone-actions switch is off, so nothing on the phone was touched")
+            return
+        }
+        main.post { turn.deviceAsk = false }
+        service.submit(op, args, say) { out ->
+            val ok = out.optBoolean("ok")
+            answerDevice(id, op, ok, out, out.optString("error"))
+        }
+    }
+
+    private fun answerDevice(id: String, op: String, ok: Boolean, result: JSONObject?, error: String) {
+        if (id.isEmpty()) return
+        Thread {
+            val body = JSONObject().put("id", id).put("conversation", conversation).put("ok", ok).put("op", op)
+            if (ok && result != null) body.put("result", result) else body.put("error", error)
+            runCatching { Api.post("/device", body) }
+        }.start()
     }
 
     /**

@@ -38,4 +38,8 @@ class Turn(val question: String) {
     var exit by mutableStateOf<Int?>(null)
     var liveUrl by mutableStateOf<String?>(null)
     var vault by mutableStateOf<VaultAsk?>(null)
+    // The sentence a phone step is about to carry out, shown before it runs, and whether the step
+    // stopped because the phone-actions switch is off.
+    var deviceSay by mutableStateOf<String?>(null)
+    var deviceAsk by mutableStateOf(false)
 }

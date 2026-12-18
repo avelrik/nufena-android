@@ -39,6 +39,9 @@ object Api {
             .header("Referer", "https://nufena.github.io/")
             .header("X-Nf-Gesture", "1")
             .header("X-Nufena-Visitor", Store.visitor)
+            // This build carries device steps: it shows the sentence, does the step, and answers on
+            // /device. The worker withholds those steps from a client that does not say so.
+            .header("X-Nufena-Device", "1")
         if (Store.token.isNotEmpty()) b.header("Authorization", "Bearer " + Store.token)
         return b
     }
