@@ -25,11 +25,11 @@ jobs:
           sudo apt-get update -q
           sudo apt-get install -y tesseract-ocr
           python3 -m pip install Pillow
-      - name: Capture sign-in lifecycle on Android 14
+      - name: Capture sign-in lifecycle on Android 14 AOSP
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 34
-          target: google_apis
+          target: default
           arch: x86_64
           profile: pixel_5
           disable-animations: true
