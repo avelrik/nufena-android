@@ -101,6 +101,9 @@ fun PanelHost(
     when (panel) {
         Panel.MENU -> MenuPanel(vm, signedIn, who, onClose, onGo, onSignIn, onSignOut, onOpenMachine)
         Panel.SETTINGS -> Sheet("Settings", onClose) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            val version = remember(context) { appVersionLabel(context) }
+            Text(version, modifier = Modifier.padding(bottom = 14.dp), style = MaterialTheme.typography.bodySmall, color = Muted)
             Text("What Nufena can do", style = MaterialTheme.typography.titleMedium, color = Ink)
             Text("Nufena can answer questions, work out numbers, draw pictures, run programs and make files. It does not have general control of your phone.",
                 modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
