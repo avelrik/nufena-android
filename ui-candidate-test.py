@@ -272,7 +272,11 @@ if __name__ == '__main__':
     expected('15-native-answer', 'Copy', exact=True, timeout=70)
     click('15-native-answer', 'Copy', exact=True)
     capture('16-after-copy')
-    expected('17-answer-value', '4', lambda i:(0,0,i.width//2,i.height*3//4), exact=True)
+    adb('shell','uiautomator','dump','/data/local/tmp/nufena-answer.xml')
+    answer_tree=ET.fromstring(adb('exec-out','cat','/data/local/tmp/nufena-answer.xml'))
+    answer=[e for e in answer_tree.iter('node') if e.get('package') == PKG and e.get('text','').strip() == '4']
+    if len(answer)!=1:
+        raise SystemExit('STOP 17-answer-value: native answer was not uniquely 4.')
     click('18-focus-clipboard-readback', 'Draw a fox in the snow', lambda i:(0,int(i.height*.70),i.width,i.height))
     adb('shell','input','keyevent','KEYCODE_PASTE')
     capture('19-clipboard-pasted')

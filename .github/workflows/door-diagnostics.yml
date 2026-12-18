@@ -15,8 +15,28 @@ jobs:
           distribution: temurin
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
-      - name: Compile diagnostic build only
-        run: gradle --no-daemon --console=plain assembleDebug
+      - name: Build a release-signed candidate without publishing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          umask 077
+          export ANDROID_HOME="${ANDROID_HOME:-$ANDROID_SDK_ROOT}"
+          export KEYSTORE_PATH="$RUNNER_TEMP/nufena-release.jks"
+          trap 'rm -f "$KEYSTORE_PATH"' EXIT
+          test -n "$KEYSTORE_BASE64" && test -n "$KEYSTORE_PASSWORD" && test -n "$KEY_ALIAS" && test -n "$KEY_PASSWORD"
+          printf '%s' "$KEYSTORE_BASE64" | base64 -d > "$KEYSTORE_PATH"
+          gradle --no-daemon --console=plain assembleRelease
+          bash scripts/verify-release-certificate.sh app/build/outputs/apk/release/app-release.apk
+          curl -fsSL https://github.com/avelrik/nufena-android/releases/download/v2.1.0/nufena.apk -o published.apk
+          bash scripts/verify-release-certificate.sh published.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Enable KVM and pixel checks
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -34,7 +54,7 @@ jobs:
           profile: pixel_5
           disable-animations: true
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -no-snapshot -camera-back none -memory 4096 -cores 2
-          script: NUFENA_SKIP_LAUNCHER=1 python3 ui-candidate-test.py app/build/outputs/apk/debug/app-debug.apk
+          script: NUFENA_SKIP_LAUNCHER=1 python3 ui-candidate-test.py app/build/outputs/apk/release/app-release.apk published.apk
       - uses: actions/upload-artifact@v4
         if: always()
         with:
