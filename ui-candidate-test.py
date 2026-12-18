@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import sys
 import time
+import xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
 
@@ -59,10 +60,21 @@ def expected(label, text, region=None, exact=False, save=True, timeout=16):
     while True:
         im = capture(label if save else None)
         found = []
-        for value, box in rows(im, region(im) if region else None):
-            target, line = normal(text), normal(value)
+        candidates = list(rows(im, region(im) if region else None))
+        target = normal(text)
+        for value, box in candidates:
+            line = normal(value)
             if (line == target if exact else target in line):
                 found.append(box)
+            elif line and target.startswith(line):
+                # A wrapped label is the same control only if its next line is close and
+                # horizontally overlaps most of the narrower line. Use the first line to tap.
+                for below, b in candidates:
+                    overlap = min(b[2], box[2]) - max(b[0], box[0])
+                    width = min(b[2] - b[0], box[2] - box[0])
+                    if 0 <= b[1] - box[3] < 30 and overlap >= .70 * width and line + normal(below) == target:
+                        found.append(box)
+        found = list(set(found))
         if len(found) == 1:
             return found[0]
         if time.monotonic() >= end:
@@ -79,7 +91,24 @@ def click(label, text, region=None, exact=False, save=True):
 
 
 def type_text(text):
-    adb('shell', 'input', 'text', text)
+    adb('shell', 'input', 'text', text.replace(' ', '%s'))
+
+
+def click_native_send():
+    # Android reports the exact visible Compose node; the same rectangle in the
+    # screenshot must contain the enabled site-orange send disc before the tap.
+    adb('shell', 'uiautomator', 'dump', '/data/local/tmp/nufena-ui.xml')
+    tree = ET.fromstring(adb('exec-out', 'cat', '/data/local/tmp/nufena-ui.xml'))
+    matches = [node for node in tree.iter('node') if node.attrib.get('content-desc') == 'Send'
+               and node.attrib.get('package') == PKG and node.attrib.get('enabled') == 'true']
+    if len(matches) != 1:
+        raise SystemExit('STOP 14-send: enabled native Send node is not unique.')
+    x,y,x2,y2 = map(int,re.findall(r'\d+',matches[0].attrib['bounds']))
+    im = capture('14-ready-to-send')
+    if sum(px == (161,92,0) for px in im.crop((x,y,x2,y2)).getdata()) < 100:
+        raise SystemExit('STOP 14-send: the enabled Send disc is not visible at the native node.')
+    adb('shell', 'input', 'tap', str((x+x2)//2), str((y+y2)//2))
+    capture()
 
 
 if __name__ == '__main__':
@@ -120,7 +149,7 @@ if __name__ == '__main__':
     expected('11-native-signed-in', 'Hello', exact=True)
     expected('11-native-signed-in', USER)
     activities = adb('shell','dumpsys','activity','activities').decode()
-    if not any('mResumedActivity' in line and f'{PKG}/.MainActivity' in line for line in activities.splitlines()):
+    if not any(('mResumedActivity' in line or 'topResumedActivity' in line) and f'{PKG}/.MainActivity' in line for line in activities.splitlines()):
         raise SystemExit('STOP 11: signed-in view was not the native MainActivity.')
     adb('shell','am','force-stop',PKG)
     adb('shell','am','start','-n',f'{PKG}/.MainActivity')
@@ -129,3 +158,10 @@ if __name__ == '__main__':
     adb('shell','am','start','-n',f'{PKG}/.MainActivity')
     expected('13-second-relaunch', USER)
     print('Launcher and native sign-in proof completed.', flush=True)
+    click('14-focus-composer', 'Draw a fox in the snow', lambda i:(0,int(i.height*.70),i.width,i.height))
+    type_text('What is 2+2? Answer only with the numeral.')
+    click_native_send()
+    expected('15-native-answer', 'Copy', exact=True, timeout=70)
+    click('15-native-answer', 'Copy', exact=True)
+    capture('16-after-copy')
+    print('Tapped Copy on a native answer. Inspect the system clipboard preview.', flush=True)
