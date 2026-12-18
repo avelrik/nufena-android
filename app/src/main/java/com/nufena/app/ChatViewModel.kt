@@ -291,11 +291,10 @@ internal fun decodeFileCards(files: JSONArray?): List<FileItem> = buildList {
         val name = f.optString("name", "").trim()
         val raw = f.optString("url", "").trim()
         if (name.isEmpty() || raw.isEmpty()) continue
-        val url = when {
-            raw.startsWith("/") && !raw.startsWith("//") -> Api.BASE + raw
-            raw.startsWith("https://", ignoreCase = true) -> raw
-            else -> continue
-        }
+        // The worker's own files come back as a path; anything else has to be a real link. A name
+        // with no usable link is not a card, because a card that opens nothing is the lie.
+        val url = if (raw.startsWith("http://", ignoreCase = true) || raw.startsWith("https://", ignoreCase = true)) raw
+                  else Api.BASE + (if (raw.startsWith("/")) raw else "/" + raw)
         if (runCatching { java.net.URI(url) }.getOrNull()?.host.isNullOrBlank()) continue
         add(FileItem(name, url, f.optBoolean("image"), f.optLong("bytes").coerceAtLeast(0)))
     }
