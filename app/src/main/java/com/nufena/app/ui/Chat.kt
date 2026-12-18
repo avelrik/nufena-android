@@ -397,6 +397,9 @@ private fun Composer(
             textAlign = TextAlign.Center, modifier = Modifier.padding(top = 8.dp, bottom = 3.dp))
         Text("Programs run in a sandbox on our own machine, so do not paste passwords or private files into one.", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
         Text("Answers come from partner models while Cebalrai is being built", color = FootInk, fontSize = 11.sp, lineHeight = 14.sp, textAlign = TextAlign.Center)
+        val ctx = LocalContext.current
+        val version = remember(ctx) { appVersionLabel(ctx) }
+        if (version.isNotEmpty()) Text(version, color = FootInk, fontSize = 10.sp, lineHeight = 14.sp)
         Box(Modifier.size(48.dp, 36.dp).clickable(onClick = onHelp).semantics { contentDescription = "What it costs" }, contentAlignment = Alignment.Center) {
             Surface(Modifier.size(20.dp), shape = CircleShape, color = Paper, border = BorderStroke(1.dp, ChipLine)) {
                 Box(contentAlignment = Alignment.Center) { Text("?", fontSize = 12.sp, color = FootInk) }
@@ -426,3 +429,10 @@ private fun uploadSelected(ctx: Context, file: PendingFile, expectedToken: Strin
     check(reply.ok && id.isNotEmpty())
     return id
 }
+
+@Suppress("DEPRECATION")
+internal fun appVersionLabel(context: Context): String = runCatching {
+    val info = context.packageManager.getPackageInfo(context.packageName, 0)
+    val code = if (Build.VERSION.SDK_INT >= 28) info.longVersionCode else info.versionCode.toLong()
+    "Nufena ${info.versionName} ($code)"
+}.getOrDefault("")

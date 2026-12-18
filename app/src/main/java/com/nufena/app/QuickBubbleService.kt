@@ -33,9 +33,10 @@ class QuickBubbleService : Service() {
         }
         if (bubble != null) return START_NOT_STICKY
         windows = getSystemService(WindowManager::class.java)
+        _failure.value = ""
         startForeground(81, notification())
         if (!runCatching { addBubble() }.isSuccess) {
-            StopwatchService.publish(this, "Android wouldn't show the floating control.", false)
+            _failure.value = "Android wouldn't show the floating control. The in-app stopwatch still works."
             stopSelf()
         }
         return START_NOT_STICKY
@@ -110,6 +111,7 @@ class QuickBubbleService : Service() {
         windows.addView(view, p)
         bubble = view
         current = this
+        _active.value = true
     }
 
     private fun showShortcut(show: Boolean) {
@@ -137,7 +139,10 @@ class QuickBubbleService : Service() {
     override fun onDestroy() {
         bubble?.let { runCatching { windows.removeView(it) } }
         bubble = null
-        if (current === this) current = null
+        if (current === this) {
+            current = null
+            _active.value = false
+        }
         stopForeground(STOP_FOREGROUND_REMOVE)
         super.onDestroy()
     }
@@ -147,6 +152,10 @@ class QuickBubbleService : Service() {
     private fun dp(value: Int) = (value * resources.displayMetrics.density + .5f).toInt()
     companion object {
         private var current: QuickBubbleService? = null
+        private val _active = kotlinx.coroutines.flow.MutableStateFlow(false)
+        internal val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active
+        private val _failure = kotlinx.coroutines.flow.MutableStateFlow("")
+        internal val failure: kotlinx.coroutines.flow.StateFlow<String> = _failure
         internal fun quickActionForeground(visible: Boolean) { current?.showShortcut(!visible) }
         private const val CHANNEL = "nufena_quick_bubble"
         private const val STOP = "com.nufena.app.stop_quick_bubble"

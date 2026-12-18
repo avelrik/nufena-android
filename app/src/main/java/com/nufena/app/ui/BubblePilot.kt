@@ -10,6 +10,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -26,12 +27,13 @@ import com.nufena.app.DevicePermissionGate
 internal fun BubblePilot() {
     val ctx = LocalContext.current
     var notice by remember { mutableStateOf("") }
+    val active by QuickBubbleService.active.collectAsState()
+    val failure by QuickBubbleService.failure.collectAsState()
     val start: () -> Unit = {
         if (DevicePermissionGate.granted(ctx, DeviceAction.SHOW_FLOATING_CONTROL)) {
-            notice = runCatching {
-                ContextCompat.startForegroundService(ctx, Intent(ctx, QuickBubbleService::class.java))
-                "Use N to open the shortcut. Tap × to turn it off."
-            }.getOrElse { "Android wouldn't start the floating control. The in-app stopwatch still works." }
+            notice = ""
+            runCatching { ContextCompat.startForegroundService(ctx, Intent(ctx, QuickBubbleService::class.java)) }
+                .onFailure { notice = "Android wouldn't start the floating control. The in-app stopwatch still works." }
         } else notice = checkNotNull(DeviceAction.SHOW_FLOATING_CONTROL.blocked)
     }
     val request = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { start() }
@@ -42,11 +44,14 @@ internal fun BubblePilot() {
             if (DevicePermissionGate.granted(ctx, DeviceAction.SHOW_FLOATING_CONTROL)) start() else runCatching {
                 request.launch(checkNotNull(DevicePermissionGate.settingsFor(ctx, DeviceAction.SHOW_FLOATING_CONTROL)))
             }.onFailure { notice = "Android couldn't open floating access settings. The in-app stopwatch still works." }
-        }, modifier = Modifier.padding(top = 8.dp)) { Text("Turn on floating control") }
-        TextButton(onClick = {
-            ctx.stopService(Intent(ctx, QuickBubbleService::class.java))
-            notice = "Floating control is off."
-        }) { Text("Turn it off") }
-        if (notice.isNotBlank()) Text(notice, color = SecondaryInk)
+        }, enabled = !active, modifier = Modifier.padding(top = 8.dp)) { Text("Turn on floating control") }
+        if (active) TextButton(onClick = { ctx.stopService(Intent(ctx, QuickBubbleService::class.java)) }) { Text("Turn it off") }
+        val line = when {
+            active -> "Use N to open the shortcut. Tap × to turn it off."
+            notice.isNotBlank() -> notice
+            failure.isNotBlank() -> failure
+            else -> "Floating control is off."
+        }
+        Text(line, color = SecondaryInk)
     }
 }

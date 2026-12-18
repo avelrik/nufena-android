@@ -28,7 +28,7 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".stopwatchqa"; versionNameSuffix = "-bubble-qa" }
+        debug { applicationIdSuffix = ".stopwatchqa"; versionNameSuffix = "-bubble-qa.4" }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
@@ -43,6 +43,10 @@ android {
     buildFeatures { compose = true }
     composeOptions { kotlinCompilerExtensionVersion = "1.5.14" }
     packaging { resources.excludes += "/META-INF/{AL2.0,LGPL2.1}" }
+}
+
+androidComponents.onVariants(androidComponents.selector().withBuildType("debug")) { variant ->
+    variant.outputs.forEach { it.versionCode.set(12) }
 }
 
 dependencies {
