@@ -144,20 +144,25 @@ def open_panel():
     if find('Phone actions'):
         shot('01-panel')
         return
-    adb('shell', 'input', 'tap', '990', '224')
-    time.sleep(2)
-    shot('00-drawer')
-    print('drawer text:', text_on_screen()[:400])
-    row = find("Settings", must_be_clickable=True) or find('Settings')
-    if row is None:
-        raise SystemExit('FAIL: the drawer has no Settings row: ' + text_on_screen()[:300])
-    adb('shell', 'input', 'tap', str(row['center'][0]), str(row['center'][1]))
-    time.sleep(2)
-    shot('00-settings')
-    print('settings text:', text_on_screen()[:400])
-    if not scroll_to('Phone actions', tries=10):
-        raise SystemExit('FAIL: the phone-actions panel is not in Settings: ' + text_on_screen()[:400])
-    shot('01-panel')
+    for attempt in range(3):
+        adb('shell', 'input', 'tap', '990', '224')
+        time.sleep(3)
+        shot(f'00-drawer-{attempt}')
+        # The drawer sits on the left; a match behind its scrim would close it instead of opening
+        # anything, so the row chosen is the leftmost clickable one that says Settings.
+        rows = [n for n in nodes() if n['clickable'] and 'settings' in (n['text'] + ' ' + n['desc']).lower()]
+        rows.sort(key=lambda n: n['center'][0])
+        if not rows:
+            print('drawer text:', text_on_screen()[:300])
+            continue
+        adb('shell', 'input', 'tap', str(rows[0]['center'][0]), str(rows[0]['center'][1]))
+        time.sleep(3)
+        shot(f'00-settings-{attempt}')
+        print('after Settings:', text_on_screen()[:200])
+        if scroll_to('Phone actions', tries=10):
+            shot('01-panel')
+            return
+    raise SystemExit('FAIL: the phone-actions panel is not in Settings: ' + text_on_screen()[:400])
 
 
 def main():
