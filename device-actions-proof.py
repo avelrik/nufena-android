@@ -148,7 +148,7 @@ def open_panel():
     time.sleep(2)
     shot('00-drawer')
     print('drawer text:', text_on_screen()[:400])
-    row = find('Settings', clickable=True) or find('Settings')
+    row = find("Settings", must_be_clickable=True) or find('Settings')
     if row is None:
         raise SystemExit('FAIL: the drawer has no Settings row: ' + text_on_screen()[:300])
     adb('shell', 'input', 'tap', str(row['center'][0]), str(row['center'][1]))
