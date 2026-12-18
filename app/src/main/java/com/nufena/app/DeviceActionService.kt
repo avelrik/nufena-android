@@ -279,23 +279,28 @@ class DeviceActionService : AccessibilityService() {
         if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) {
             return done(fail("screenshot", "This Android is too old for a screenshot from here."))
         }
-        takeScreenshot(Display.DEFAULT_DISPLAY, main) { result ->
-            val buffer = result?.hardwareBuffer
-            if (result == null || buffer == null) return@takeScreenshot done(fail("screenshot",
-                "Android wouldn't let me take the picture."))
-            val bmp = runCatching { Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false) }
-                .getOrNull()
-            buffer.close()
-            if (bmp == null) return@takeScreenshot done(fail("screenshot", "The picture came back empty."))
-            val file = File(cacheDir, "screen-" + System.currentTimeMillis() + ".png")
-            val saved = runCatching {
-                file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
-            }.isSuccess
-            bmp.recycle()
-            if (!saved) return@takeScreenshot done(fail("screenshot", "I couldn't save the picture."))
-            done(JSONObject().put("ok", true).put("op", "screenshot")
-                .put("path", file.absolutePath).put("bytes", file.length()))
-        }
+        takeScreenshot(Display.DEFAULT_DISPLAY, mainExecutor, object : AccessibilityService.TakeScreenshotCallback {
+            override fun onSuccess(result: AccessibilityService.ScreenshotResult) {
+                val buffer = result.hardwareBuffer
+                val bmp = runCatching {
+                    Bitmap.wrapHardwareBuffer(buffer, result.colorSpace)?.copy(Bitmap.Config.ARGB_8888, false)
+                }.getOrNull()
+                buffer.close()
+                if (bmp == null) return done(fail("screenshot", "The picture came back empty."))
+                val file = File(cacheDir, "screen-" + System.currentTimeMillis() + ".png")
+                val saved = runCatching {
+                    file.outputStream().use { bmp.compress(Bitmap.CompressFormat.PNG, 100, it) }
+                }.isSuccess
+                bmp.recycle()
+                if (!saved) return done(fail("screenshot", "I couldn't save the picture."))
+                done(JSONObject().put("ok", true).put("op", "screenshot")
+                    .put("path", file.absolutePath).put("bytes", file.length()))
+            }
+
+            override fun onFailure(errorCode: Int) {
+                done(fail("screenshot", "Android wouldn't let me take the picture (" + errorCode + ")."))
+            }
+        })
     }
 
     // ---- reading the tree ----
