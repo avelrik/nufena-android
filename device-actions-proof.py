@@ -147,16 +147,16 @@ def open_panel():
     adb('shell', 'input', 'tap', '990', '224')
     time.sleep(2)
     shot('00-drawer')
-    print('drawer text:', screen_text()[:400])
+    print('drawer text:', text_on_screen()[:400])
     row = find('Settings', clickable=True) or find('Settings')
     if row is None:
-        raise SystemExit('FAIL: the drawer has no Settings row: ' + screen_text()[:300])
+        raise SystemExit('FAIL: the drawer has no Settings row: ' + text_on_screen()[:300])
     adb('shell', 'input', 'tap', str(row['center'][0]), str(row['center'][1]))
     time.sleep(2)
     shot('00-settings')
-    print('settings text:', screen_text()[:400])
+    print('settings text:', text_on_screen()[:400])
     if not scroll_to('Phone actions', tries=10):
-        raise SystemExit('FAIL: the phone-actions panel is not in Settings: ' + screen_text()[:400])
+        raise SystemExit('FAIL: the phone-actions panel is not in Settings: ' + text_on_screen()[:400])
     shot('01-panel')
 
 
