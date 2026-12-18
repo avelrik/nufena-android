@@ -200,7 +200,13 @@ class QuickBubbleService : Service() {
         internal val active: kotlinx.coroutines.flow.StateFlow<Boolean> = _active
         private val _failure = kotlinx.coroutines.flow.MutableStateFlow("")
         internal val failure: kotlinx.coroutines.flow.StateFlow<String> = _failure
-        internal fun recheck() { current?.checkOverlay() }
+        internal fun recheck() {
+            val service = current ?: return
+            // Activity resume can race the initial WindowManager attachment. Reject a lost grant
+            // immediately, but let the attach callback and watchdog settle a new window.
+            if (!DevicePermissionGate.granted(service, DeviceAction.SHOW_FLOATING_CONTROL) ||
+                (_active.value && service.bubble?.isAttachedToWindow != true)) service.stopOverlay()
+        }
         internal fun quickActionForeground(visible: Boolean) { current?.showShortcut(!visible) }
         private const val CHANNEL = "nufena_quick_bubble"
         private const val STOP = "com.nufena.app.stop_quick_bubble"
