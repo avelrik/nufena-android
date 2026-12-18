@@ -29,6 +29,7 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalContext
@@ -187,10 +188,10 @@ private fun EmptyState(top: androidx.compose.ui.unit.Dp, signedIn: Boolean, onSi
         Text("Hello", color = Ink, fontSize = 28.sp, lineHeight = 36.sp, modifier = Modifier.padding(bottom = 24.dp))
         Text("Ask anything: work out numbers, draw a picture, or put a file together. Free.", color = Muted, fontSize = 15.sp,
             lineHeight = 21.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(bottom = 4.dp))
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.CenterHorizontally)) {
+        FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp, Alignment.CenterHorizontally)) {
             sitePrompts.forEach { (label, q) ->
                 OutlinedButton(onClick = { onPick(q) }, contentPadding = PaddingValues(horizontal = 13.dp, vertical = 4.dp), border = BorderStroke(1.dp, ChipLine)) {
-                    Text(label, color = SecondaryInk, fontSize = 13.sp)
+                    Text(label, color = SecondaryInk, fontSize = 13.sp, fontWeight = FontWeight.Normal, letterSpacing = 0.sp)
                 }
             }
         }
@@ -349,6 +350,8 @@ private fun Composer(
     onSend: () -> Unit,
 ) {
     val canSend = draft.isNotBlank() && !busy
+    var focused by remember { mutableStateOf(false) }
+    val colors = MaterialTheme.colorScheme
     Column(modifier.padding(start = 20.dp, end = 20.dp, top = 6.dp, bottom = 8.dp), horizontalAlignment = Alignment.CenterHorizontally) {
         selectedName?.let {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
@@ -357,27 +360,29 @@ private fun Composer(
             }
         }
         if (attachmentMessage.isNotEmpty()) Text(attachmentMessage, fontSize = 12.sp, color = FootInk)
-        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = Paper, shadowElevation = 2.dp, border = BorderStroke(1.dp, ChipLine)) {
+        Surface(Modifier.fillMaxWidth(), shape = RoundedCornerShape(26.dp), color = colors.surface,
+            shadowElevation = if (focused) 3.dp else 1.dp,
+            border = BorderStroke(1.dp, if (focused) colors.outline else colors.outlineVariant)) {
             Row(Modifier.padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onAttach, enabled = !busy, modifier = Modifier.semantics { contentDescription = "Send a file" }) { SiteGlyph(SiteIcon.ATTACH, FootInk) }
                 BasicTextField(
                     draft, onChange,
-                    modifier = Modifier.weight(1f).padding(vertical = 10.dp).semantics { contentDescription = "Message box" },
-                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink, fontSize = 15.sp, lineHeight = 21.sp),
-                    cursorBrush = SolidColor(Accent), enabled = !busy, maxLines = 6,
+                    modifier = Modifier.weight(1f).padding(vertical = 10.dp).onFocusChanged { focused = it.isFocused }.semantics { contentDescription = "Message box" },
+                    textStyle = MaterialTheme.typography.bodyMedium.copy(color = Ink, fontSize = 15.sp, lineHeight = 21.sp, letterSpacing = 0.sp),
+                    cursorBrush = SolidColor(colors.primary), enabled = !busy, maxLines = 6,
                     keyboardOptions = KeyboardOptions(imeAction = ImeAction.Send),
                     keyboardActions = KeyboardActions(onSend = { if (canSend) onSend() }),
                     decorationBox = { input ->
                         Box {
                             if (draft.isEmpty()) Text("Draw a fox in the snow, or work out what weekday 14 March 2031 is", color = FootInk,
-                                fontSize = 15.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                fontSize = 15.sp, letterSpacing = 0.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             input()
                         }
                     },
                 )
                 IconButton(onClick = onSend, enabled = canSend, modifier = Modifier.semantics { contentDescription = "Send" }) {
-                    Box(Modifier.size(36.dp).background(if (busy) Accent.copy(alpha = .4f) else Accent, CircleShape), contentAlignment = Alignment.Center) {
-                        SiteGlyph(SiteIcon.SEND, Color.White)
+                    Box(Modifier.size(36.dp).background(if (busy) colors.primary.copy(alpha = .4f) else colors.primary, CircleShape), contentAlignment = Alignment.Center) {
+                        SiteGlyph(SiteIcon.SEND, colors.onPrimary)
                     }
                 }
             }
