@@ -5,4 +5,7 @@
         <item name="android:navigationBarColor">#FFFFFF</item>
         <item name="android:windowLightStatusBar">true</item>
     </style>
+    <style name="Theme.Nufena.Launch" parent="Theme.Nufena">
+        <item name="android:windowBackground">@drawable/nufena_launch_window</item>
+    </style>
 </resources>

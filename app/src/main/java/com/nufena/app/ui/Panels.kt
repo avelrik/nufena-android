@@ -1,7 +1,12 @@
 package com.nufena.app.ui
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.fillMaxHeight
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -51,7 +56,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.net.URLEncoder
 
-enum class Panel { MENU, CHATS, FILES, VAULT, ACCOUNT }
+enum class Panel { MENU, CHATS, FILES, VAULT, ACCOUNT, SETTINGS, DOWNLOAD, KEYS, UNLIMITED }
 
 data class ConvRow(val id: String, val title: String, val updated: String)
 data class FileRow(val name: String, val bytes: Long)
@@ -94,7 +99,15 @@ fun PanelHost(
     onOpenWeb: (String) -> Unit,
 ) {
     when (panel) {
-        Panel.MENU -> MenuPanel(signedIn, who, onClose, onGo, onSignIn, onSignOut, onOpenMachine)
+        Panel.MENU -> MenuPanel(vm, signedIn, who, onClose, onGo, onSignIn, onSignOut, onOpenMachine)
+        Panel.SETTINGS -> Sheet("Settings", onClose) {
+            Text("What Nufena can do", style = MaterialTheme.typography.titleMedium, color = Ink)
+            Text("Nufena can answer questions, work out numbers, draw pictures, run programs and make files. It cannot control your phone today. Device control is being worked on.",
+                modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
+        }
+        Panel.DOWNLOAD -> SiteFeature("Download the app", "The current APK is on the Nufena download page.", "https://nufena.github.io/download.html", onClose)
+        Panel.KEYS -> SiteFeature("API keys", "Manage API keys from the API keys panel on the Nufena website.", "https://nufena.github.io/", onClose)
+        Panel.UNLIMITED -> SiteFeature("Unlimited Use", "See Unlimited Use on the Nufena website.", "https://nufena.github.io/", onClose)
         Panel.CHATS -> ChatsPanel(vm, onClose, onGo)
         Panel.FILES -> FilesPanel(onClose)
         Panel.VAULT -> VaultPanel(onClose)
@@ -114,6 +127,7 @@ private fun MenuRow(title: String, sub: String, onClick: () -> Unit) {
 
 @Composable
 private fun MenuPanel(
+    vm: ChatViewModel,
     signedIn: Boolean,
     who: Who?,
     onClose: () -> Unit,
@@ -124,19 +138,26 @@ private fun MenuPanel(
 ) {
     val scope = rememberCoroutineScope()
     var msg by remember { mutableStateOf("") }
-    Sheet("Nufena", onClose) {
-        MenuRow("Chats", "Every saved conversation, with the files its runs left behind") { onGo(Panel.CHATS) }
-        MenuRow("Files", "What your runs wrote, kept for next time") { onGo(Panel.FILES) }
-        MenuRow("Vault", "Keys stored on the server, never shown back") { onGo(Panel.VAULT) }
-        MenuRow("Account", if (signedIn) (who?.email ?: "Signed in") else "Not signed in") { onGo(Panel.ACCOUNT) }
-        if (!signedIn) {
-            Spacer(Modifier.height(8.dp))
-            Button(
-                onClick = onSignIn,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Ink, contentColor = Color.White),
-            ) { Text("Sign in") }
+    androidx.activity.compose.BackHandler(onBack = onClose)
+    BoxWithConstraints(Modifier.fillMaxSize()) {
+      val drawerWidth = minOf(320.dp, maxWidth * .84f)
+      Box(Modifier.fillMaxSize().background(Color(0x57140E00)).clickable(onClick = onClose))
+      Surface(Modifier.width(drawerWidth).fillMaxHeight(), color = Paper, shadowElevation = 12.dp) {
+       Column(Modifier.verticalScroll(rememberScrollState()).padding(horizontal = 8.dp, vertical = 12.dp)) {
+        Row(Modifier.fillMaxWidth().clickable { if (signedIn) onGo(Panel.ACCOUNT) else onSignIn() }.padding(vertical = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            val name = who?.name?.ifBlank { who.email }.orEmpty().ifBlank { com.nufena.app.Store.name }
+            AccountBadge(name, signedIn)
+            Text(if (signedIn) name.ifBlank { "Account" } else "Sign in", Modifier.padding(start = 12.dp), color = Ink)
+        }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Line)
+        val mobileMenu = SiteNavigation.toMutableList().apply { add(5, removeAt(4)) }
+        mobileMenu.forEach { item ->
+            Row(Modifier.fillMaxWidth().clickable {
+                if (item.panel == null) { vm.stop(); vm.newChat(); onClose() } else onGo(item.panel)
+            }.padding(horizontal = 6.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+                SiteGlyph(item.icon)
+                Text(item.label, Modifier.padding(start = 12.dp), color = SecondaryInk)
+            }
         }
         if (who?.owner == true) {
             Spacer(Modifier.height(8.dp))
@@ -154,6 +175,10 @@ private fun MenuPanel(
             Spacer(Modifier.height(8.dp))
             TextButton(onClick = { onSignOut(); onClose() }) { Text("Sign out", color = Muted) }
         }
+        HorizontalDivider(Modifier.padding(vertical = 8.dp), color = Line)
+        Text("Ready", color = Muted, style = MaterialTheme.typography.labelSmall, modifier = Modifier.padding(horizontal = 12.dp))
+       }
+      }
     }
 }
 
@@ -419,5 +444,16 @@ private fun AccountPanel(
             Spacer(Modifier.height(16.dp))
             TextButton(onClick = { onSignOut(); onClose() }) { Text("Sign out", color = Muted) }
         }
+    }
+}
+
+@Composable
+private fun SiteFeature(title: String, summary: String, url: String, onClose: () -> Unit) {
+    val handler = androidx.compose.ui.platform.LocalUriHandler.current
+    var failed by remember { mutableStateOf(false) }
+    Sheet(title, onClose) {
+        Text(summary, color = SecondaryInk)
+        TextButton(onClick = { runCatching { handler.openUri(url) }.onFailure { failed = true } }) { Text("Open Nufena in your browser") }
+        if (failed) Text("Could not open a browser.", color = ErrorRed)
     }
 }

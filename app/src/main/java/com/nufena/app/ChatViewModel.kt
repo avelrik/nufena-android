@@ -46,14 +46,14 @@ class ChatViewModel : ViewModel() {
         turns.lastOrNull()?.running = false
     }
 
-    fun send(question: String) {
+    fun send(question: String, attachmentId: String = "") {
         val text = question.trim()
         if (text.isEmpty() || busy) return
         val turn = Turn(text)
         turns.add(turn)
         busy = true
         status = "Working"
-        val body = JSONObject().put("request", text).put("conversation", conversation)
+        val body = JSONObject().put("request", text).put("conversation", conversation).put("attach", attachmentId)
         val c = Api.stream(body)
         call = c
         Thread {

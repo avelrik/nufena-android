@@ -1,0 +1,6 @@
+<resources>
+ <style name="Theme.Nufena.Launch" parent="Theme.Nufena">
+   <item name="android:windowSplashScreenBackground">#FFFFFF</item>
+   <item name="android:windowSplashScreenAnimatedIcon">@drawable/nufena_splash_mark</item>
+ </style>
+</resources>

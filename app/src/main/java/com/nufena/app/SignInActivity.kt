@@ -3,6 +3,10 @@ package com.nufena.app
 import android.annotation.SuppressLint
 import android.content.Intent
 import android.graphics.Bitmap
+import android.graphics.Color
+import android.view.Gravity
+import android.widget.FrameLayout
+import android.widget.ImageView
 import android.net.Uri
 import android.os.Bundle
 import android.os.SystemClock
@@ -43,6 +47,16 @@ class SignInActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         web = WebView(this)
+        val logo = ImageView(this).apply {
+            setImageResource(R.drawable.nufena_mark)
+            contentDescription = "Loading Nufena sign-in"
+        }
+        val markSize = (80 * resources.displayMetrics.density).toInt()
+        val frame = FrameLayout(this).apply {
+            setBackgroundColor(Color.WHITE)
+            addView(web, FrameLayout.LayoutParams(-1, -1))
+            addView(logo, FrameLayout.LayoutParams(markSize, markSize, Gravity.CENTER))
+        }
         val s: WebSettings = web.settings
         s.javaScriptEnabled = true
         s.domStorageEnabled = true
@@ -62,7 +76,10 @@ class SignInActivity : ComponentActivity() {
             }
 
             override fun onPageFinished(view: WebView, url: String?) {
-                android.util.Log.d("NufenaDoor", "door=live url=" + url)
+                frame.removeView(logo)
+                if (isDoorOrigin(url)) {
+                    android.util.Log.d("NufenaDoor", if (triedFallback) "door=fallback" else "door=live")
+                }
                 startPolling()
             }
 
@@ -77,7 +94,7 @@ class SignInActivity : ComponentActivity() {
                 return true
             }
         }
-        setContentView(web)
+        setContentView(frame)
         // A stale cache would keep the door on an old form even after the site is fixed.
         web.clearCache(true)
         web.loadUrl(LIVE)
@@ -86,7 +103,7 @@ class SignInActivity : ComponentActivity() {
 
     /** Google's return puts the token in the fragment, before the page's own storage exists. */
     private fun takeTokenFromUrl(url: String) {
-        if (!url.startsWith(LIVE.trimEnd('/'))) return
+        if (!isDoorOrigin(url)) return
         Regex("[#&]t=([^&]+)").find(url)?.groupValues?.get(1)?.let { raw ->
             finishWith(URLDecoder.decode(raw, "UTF-8"))
         }
@@ -163,6 +180,11 @@ class SignInActivity : ComponentActivity() {
     companion object {
         const val LIVE = "https://nufena.github.io/"
 
+        private fun isDoorOrigin(value: String?): Boolean {
+            val url = value?.let(Uri::parse) ?: return false
+            return url.scheme == "https" && url.host == "nufena.github.io" && (url.port == -1 || url.port == 443)
+        }
+
         /** Long enough to read the code and write it down; the page's Done closes it sooner. */
         private const val CODE_WAIT_MS = 180_000L
 
@@ -171,11 +193,9 @@ class SignInActivity : ComponentActivity() {
          * that is open with the code box visible is a person who has not written the code down yet.
          */
         private const val POLL_JS =
-            "(function(){try{var g=document.getElementById('gate');" +
-                "var c=document.getElementById('codeShown');var v=document.getElementById('codeValue');" +
-                "var code=(c&&!c.hidden&&v)?v.textContent:'';" +
+            "(function(){try{if(location.origin!=='https://nufena.github.io')return '';var g=document.getElementById('gate');" +
                 "return JSON.stringify({t:localStorage.getItem('nufena.token')||''," +
                 "n:localStorage.getItem('nufena.name')||'',e:localStorage.getItem('nufena.email')||''," +
-                "o:(g&&!g.hidden)?1:0,c:code})}catch(e){return ''}})()"
+                "o:(g&&!g.hidden)?1:0})}catch(e){return ''}})()"
     }
 }

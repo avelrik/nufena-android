@@ -21,7 +21,6 @@ import com.nufena.app.ui.MachineScreen
 import com.nufena.app.ui.NufenaTheme
 import com.nufena.app.ui.Panel
 import com.nufena.app.ui.PanelHost
-import com.nufena.app.ui.DoorScreen
 import com.nufena.app.ui.Who
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -42,13 +41,11 @@ private fun Root() {
     // A stored token is the whole point of this build: if one is there, the app opens on the chat
     // and never asks again. Only a missing or refused token shows the door.
     var signedIn by remember { mutableStateOf(Store.signedIn()) }
-    var gate by remember { mutableStateOf(!Store.signedIn()) }
     var panel by remember { mutableStateOf<Panel?>(null) }
     var machine by remember { mutableStateOf<String?>(null) }
     var web by remember { mutableStateOf<String?>(null) }
     var who by remember { mutableStateOf<Who?>(null) }
     var whoTick by remember { mutableStateOf(0) }
-    var doorMessage by remember { mutableStateOf("") }
 
     val door = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val token = res.data?.getStringExtra("token").orEmpty()
@@ -57,18 +54,12 @@ private fun Root() {
             // SignInActivity already stored it; this is the same fact arriving here.
             Store.token = token
             signedIn = true
-            gate = false
-            doorMessage = ""
             whoTick++
         } else if (err.isNotEmpty()) {
-            doorMessage = err
+            Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
         }
     }
     val openDoor: () -> Unit = { door.launch(Intent(ctx, SignInActivity::class.java)) }
-
-    // A phone with no session opens the door once, on its own, the way the old build opened the
-    // browser: the person should not have to hunt for it.
-    LaunchedEffect(Unit) { if (!Store.signedIn()) openDoor() }
 
     LaunchedEffect(signedIn, whoTick) {
         if (!Store.signedIn()) { who = null; return@LaunchedEffect }
@@ -77,7 +68,6 @@ private fun Root() {
             // The server refused the stored token, so it is dead: drop it and ask again.
             Store.signOut()
             signedIn = false
-            gate = true
             who = null
             return@LaunchedEffect
         }
@@ -103,16 +93,11 @@ private fun Root() {
             val url = web!!
             LaunchedEffect(url) { web = null; ctx.startActivity(Intent(ctx, WebActivity::class.java).putExtra("url", url)) }
         }
-        gate && !signedIn -> DoorScreen(
-            onOpen = openDoor,
-            onSkip = { gate = false },
-            message = doorMessage,
-        )
         else -> {
             ChatScreen(
                 vm = vm,
                 signedIn = signedIn,
-                who = who?.name?.ifEmpty { null } ?: who?.email.orEmpty(),
+                who = who?.name?.ifEmpty { null } ?: who?.email?.ifEmpty { null } ?: Store.name.ifEmpty { Store.email },
                 onSignIn = openDoor,
                 onOpenPanel = { panel = it },
                 onOpenMachine = { machine = it },
@@ -136,8 +121,8 @@ private fun Root() {
                         Store.signOut()
                         signedIn = false
                         who = null
+                        vm.stop()
                         vm.newChat()
-                        gate = true
                         panel = null
                     },
                     onOpenMachine = { panel = null; machine = it },

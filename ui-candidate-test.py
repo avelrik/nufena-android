@@ -1,0 +1,118 @@
+"""Proof-only emulator walk. Stop on the first screenshot that lacks the next control."""
+import collections
+import csv
+import io
+import os
+import re
+import secrets
+import subprocess
+import time
+from pathlib import Path
+from PIL import Image
+
+PKG = 'com.nufena.app'
+OUT = Path('evidence')
+OUT.mkdir(exist_ok=True)
+USER = 'nfui' + secrets.token_hex(4)
+PASSWORD = 'NfTest' + secrets.token_hex(12)
+
+
+def adb(*args):
+    return subprocess.run(['adb', *args], check=True, capture_output=True).stdout
+
+
+def capture(label=None):
+    data = adb('exec-out', 'screencap', '-p')
+    im = Image.open(io.BytesIO(data)).convert('RGB')
+    if label:
+        (OUT / f'{label}.png').write_bytes(data)
+    return im
+
+
+def rows(im, crop=None):
+    offset = crop[:2] if crop else (0, 0)
+    if crop:
+        im = im.crop(crop)
+    data = io.BytesIO()
+    im.save(data, format='PNG')
+    run = subprocess.run(['tesseract', 'stdin', 'stdout', '--psm', '11', 'tsv'], input=data.getvalue(), check=True, capture_output=True)
+    lines = collections.defaultdict(list)
+    for item in csv.DictReader(io.StringIO(run.stdout.decode()), delimiter='\t'):
+        if item['text'].strip():
+            lines[tuple(item[k] for k in ('block_num','par_num','line_num'))].append(item)
+    for row in lines.values():
+        text = ' '.join(x['text'] for x in row)
+        x = min(int(x['left']) for x in row) + offset[0]
+        y = min(int(x['top']) for x in row) + offset[1]
+        x2 = max(int(x['left']) + int(x['width']) for x in row) + offset[0]
+        y2 = max(int(x['top']) + int(x['height']) for x in row) + offset[1]
+        yield text, (x,y,x2,y2)
+
+
+def normal(text):
+    return ' '.join(re.findall(r'[a-z0-9]+', text.lower()))
+
+
+def expected(label, text, region=None, exact=False, save=True, timeout=16):
+    end = time.monotonic() + timeout
+    while True:
+        im = capture(label if save else None)
+        found = []
+        for value, box in rows(im, region(im) if region else None):
+            target, line = normal(text), normal(value)
+            if (line == target if exact else target in line):
+                found.append(box)
+        if len(found) == 1:
+            return found[0]
+        if time.monotonic() >= end:
+            raise SystemExit(f'STOP {label}: {text} not uniquely visible in the screenshot.')
+        time.sleep(.3)
+
+
+def click(label, text, region=None, exact=False, save=True):
+    x, y, x2, y2 = expected(label, text, region, exact, save)
+    adb('shell', 'input', 'tap', str((x+x2)//2), str((y+y2)//2))
+    # Never take a second tap on the same pre-tap frame. Recovery-code screens are not saved.
+    time.sleep(.4)
+    capture()
+
+
+def type_text(text):
+    adb('shell', 'input', 'text', text)
+
+
+if __name__ == '__main__':
+    adb('install', '-r', 'app/build/outputs/apk/debug/app-debug.apk')
+    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
+    im = capture('00-home')
+    w,h = im.size
+    adb('shell', 'input', 'swipe', str(w//2), str(int(h*.88)), str(w//2), str(int(h*.24)), '350')
+    click('01-launcher', 'Nufena', exact=True)
+    expected('02-guest', 'Hello', exact=True)
+    # The native header CTA is one line even when the hero CTA wraps on a compact phone.
+    click('02-guest', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
+    click('03-native-menu', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
+    click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
+    click('05-live-drawer', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
+    expected('06-live-gate', 'Continue with Google')
+    click('06-live-gate', 'Create an account')
+    click('07-create-mode', 'your username', exact=True)
+    type_text(USER)
+    click('08-username-entered', 'Your password', exact=True)
+    type_text(PASSWORD)
+    click('09-credentials-entered', 'Create account', exact=True, save=False)
+    print('Test account if signup succeeded:', USER, flush=True)
+    expected('10-recovery', 'Write this down now', save=False)
+    click('10-recovery', 'Done', exact=True, save=False)
+    expected('11-native-signed-in', 'Hello', exact=True)
+    expected('11-native-signed-in', USER)
+    activities = adb('shell','dumpsys','activity','activities').decode()
+    if not any('mResumedActivity' in line and f'{PKG}/.MainActivity' in line for line in activities.splitlines()):
+        raise SystemExit('STOP 11: signed-in view was not the native MainActivity.')
+    adb('shell','am','force-stop',PKG)
+    adb('shell','am','start','-n',f'{PKG}/.MainActivity')
+    expected('12-relaunch', USER)
+    adb('shell','am','force-stop',PKG)
+    adb('shell','am','start','-n',f'{PKG}/.MainActivity')
+    expected('13-second-relaunch', USER)
+    print('Launcher and native sign-in proof completed.', flush=True)

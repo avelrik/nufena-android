@@ -38,6 +38,7 @@ object Api {
             .header("Origin", "https://nufena.github.io")
             .header("Referer", "https://nufena.github.io/")
             .header("X-Nf-Gesture", "1")
+            .header("X-Nufena-Visitor", Store.visitor)
         if (Store.token.isNotEmpty()) b.header("Authorization", "Bearer " + Store.token)
         return b
     }
