@@ -204,6 +204,18 @@ if __name__ == '__main__':
     type_text(USER)
     click('08-username-entered', 'Your password', exact=True)
     type_text(PASSWORD)
+    time.sleep(2)
+    # Keep a non-secret diagnostic of the button region after the password keyboard settles.
+    credential_view = capture()
+    w,h=credential_view.size
+    from PIL import ImageDraw
+    submit_region = credential_view.crop((0,int(h*.34),w,int(h*.66)))
+    # Redact everything above the end of the multiline password hint; the action is below it.
+    # If the keyboard moved the hint, don't save a credential frame at all.
+    hints=[box for value,box in rows(credential_view) if 'everyoneuses' in normal(value)]
+    if len(hints)==1 and int(h*.34) < hints[0][3] < int(h*.65):
+        ImageDraw.Draw(submit_region).rectangle((0,0,w,hints[0][3]-int(h*.34)),fill='white')
+        submit_region.save(OUT/'09-submit-region.png')
     click_gate('09-credentials-entered', 'Create account', save=False)
     print('Test account if signup succeeded:', USER, flush=True)
     expected('10-recovery', 'Write this down now', save=False)
