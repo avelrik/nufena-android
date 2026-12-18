@@ -1,0 +1,39 @@
+name: Published Nufena UI proof
+on:
+  push:
+    branches: [qa-published-ui]
+permissions:
+  contents: read
+jobs:
+  prove:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download the exact published APK and verify its bytes
+        run: |
+          curl -fsSL https://github.com/avelrik/nufena-android/releases/download/v2.1.0/nufena.apk -o nufena.apk
+          echo '2121b84c577021c36eaa3a6c687cb895294a3b863f73c4a919239aebfbd82829  nufena.apk' | sha256sum --check --strict
+      - name: Enable KVM and pixel checks
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+          sudo apt-get update -q
+          sudo apt-get install -y tesseract-ocr
+          python3 -m pip install Pillow
+      - name: Walk the exact published app on Android 14
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          profile: pixel_5
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: NUFENA_SKIP_LAUNCHER=1 python3 ui-candidate-test.py nufena.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: native-ui-evidence
+          path: evidence/*

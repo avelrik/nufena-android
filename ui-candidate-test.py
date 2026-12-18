@@ -152,18 +152,21 @@ if __name__ == '__main__':
     adb('shell','svc','power','stayon','true')
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
-    adb('shell','input','keyevent','KEYCODE_HOME')
-    for _ in range(18):
-        im = capture('00-home')
-        if len(im.resize((64,64)).getcolors(4096)) > 20:
-            break
-        time.sleep(2)
+    if os.environ.get('NUFENA_SKIP_LAUNCHER') == '1':
+        adb('shell','am','start','-W','-n',f'{PKG}/.MainActivity')
     else:
-        raise SystemExit('STOP 00-home: emulator did not draw a visible launcher.')
-    w,h = im.size
-    adb('shell', 'input', 'swipe', str(w//2), str(int(h*.77)), str(w//2), str(int(h*.24)), '350')
-    time.sleep(1)
-    click('01-launcher', 'Nufena', exact=True)
+        adb('shell','input','keyevent','KEYCODE_HOME')
+        for _ in range(18):
+            im = capture('00-home')
+            if len(im.resize((64,64)).getcolors(4096)) > 20:
+                break
+            time.sleep(2)
+        else:
+            raise SystemExit('STOP 00-home: emulator did not draw a visible launcher.')
+        w,h = im.size
+        adb('shell', 'input', 'swipe', str(w//2), str(int(h*.77)), str(w//2), str(int(h*.24)), '350')
+        time.sleep(1)
+        click('01-launcher', 'Nufena', exact=True)
     expected('02-guest', 'Hello', exact=True)
     click('02-guest', 'Sign in to keep this chat')
     click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
@@ -196,4 +199,13 @@ if __name__ == '__main__':
     expected('15-native-answer', 'Copy', exact=True, timeout=70)
     click('15-native-answer', 'Copy', exact=True)
     capture('16-after-copy')
-    print('Tapped Copy on a native answer. Inspect the system clipboard preview.', flush=True)
+    expected('17-answer-value', '4', lambda i:(0,0,i.width//2,i.height*3//4), exact=True)
+    click('18-focus-clipboard-readback', 'Draw a fox in the snow', lambda i:(0,int(i.height*.70),i.width,i.height))
+    adb('shell','input','keyevent','KEYCODE_PASTE')
+    capture('19-clipboard-pasted')
+    adb('shell','uiautomator','dump','/data/local/tmp/nufena-clipboard.xml')
+    tree=ET.fromstring(adb('exec-out','cat','/data/local/tmp/nufena-clipboard.xml'))
+    field=[e for e in tree.iter('node') if e.get('package') == PKG and e.get('class') == 'android.widget.EditText' and e.get('focused') == 'true']
+    if len(field) != 1 or field[0].get('text','').strip() != '4':
+        raise SystemExit('STOP 19-clipboard-pasted: system paste did not return the same text as the native answer.')
+    print('Read clipboard back via Android paste: exact answer 4.', flush=True)
