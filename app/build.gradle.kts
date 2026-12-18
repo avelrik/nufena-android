@@ -11,8 +11,8 @@ android {
         applicationId = "com.nufena.app"
         minSdk = 24
         targetSdk = 34
-        versionCode = 8
-        versionName = "2.1.1"
+        versionCode = 15
+        versionName = "2.2.0"
     }
 
     val keystore = System.getenv("KEYSTORE_PATH")?.let { File(it) }?.takeIf { it.exists() }
