@@ -55,7 +55,7 @@ class QuickBubbleService : Service() {
     }
 
     private fun addBubble() {
-        val p = WindowManager.LayoutParams(dp(96), dp(48),
+        val p = WindowManager.LayoutParams(dp(108), dp(48),
             if (Build.VERSION.SDK_INT >= 26) WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY else legacyWindow(),
             WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL,
             PixelFormat.TRANSLUCENT).apply {
@@ -64,36 +64,49 @@ class QuickBubbleService : Service() {
             y = 0
             title = "Nufena floating control"
         }
-        val view = LinearLayout(this).apply {
+        val threshold = ViewConfiguration.get(this).scaledTouchSlop
+        val view = object : LinearLayout(this) {
+            private var downY = 0f
+            private var offset = 0
+            private var dragging = false
+
+            private fun begin(event: MotionEvent) {
+                downY = event.rawY
+                offset = p.y
+                dragging = false
+            }
+
+            private fun move(event: MotionEvent): Boolean {
+                val dy = event.rawY - downY
+                if (!dragging && abs(dy) <= threshold) return false
+                dragging = true
+                val limit = (resources.displayMetrics.heightPixels / 2 - dp(112)).coerceAtLeast(0)
+                p.y = (offset + dy.toInt()).coerceIn(-limit, limit)
+                runCatching { windows.updateViewLayout(this, p) }
+                return true
+            }
+
+            // Keep an ordinary down/up on N or × as a child click; steal only a real drag.
+            override fun onInterceptTouchEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { begin(event); false }
+                MotionEvent.ACTION_MOVE -> move(event)
+                else -> dragging
+            }
+
+            // The gap and pill surface own their own touches, so both are drag handles too.
+            override fun onTouchEvent(event: MotionEvent): Boolean = when (event.actionMasked) {
+                MotionEvent.ACTION_DOWN -> { begin(event); true }
+                MotionEvent.ACTION_MOVE -> { move(event); true }
+                MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> { dragging = false; true }
+                else -> true
+            }
+        }.apply {
             orientation = LinearLayout.HORIZONTAL
             background = GradientDrawable().apply { setColor(0xFFEE9B00.toInt()); cornerRadius = dp(24).toFloat() }
         }
-        val open = control("N", "Open Nufena quick action") { openAction() }
-        view.addView(open, LinearLayout.LayoutParams(dp(48), dp(48)))
+        view.addView(control("N", "Open Nufena quick action") { openAction() }, LinearLayout.LayoutParams(dp(48), dp(48)))
+        view.addView(View(this).apply { importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO }, LinearLayout.LayoutParams(dp(12), dp(48)))
         view.addView(control("×", "Close Nufena floating control") { stopSelf() }, LinearLayout.LayoutParams(dp(48), dp(48)))
-        var downX = 0f
-        var downY = 0f
-        var offset = 0
-        var dragged = false
-        val threshold = ViewConfiguration.get(this).scaledTouchSlop
-        open.setOnTouchListener { v, e ->
-            when (e.actionMasked) {
-                MotionEvent.ACTION_DOWN -> { downX = e.rawX; downY = e.rawY; offset = p.y; dragged = false; true }
-                MotionEvent.ACTION_MOVE -> {
-                    val dy = e.rawY - downY
-                    if (abs(dy) > threshold || abs(e.rawX - downX) > threshold) dragged = true
-                    if (dragged) {
-                        val limit = (resources.displayMetrics.heightPixels / 2 - dp(112)).coerceAtLeast(0)
-                        p.y = (offset + dy.toInt()).coerceIn(-limit, limit)
-                        runCatching { windows.updateViewLayout(view, p) }
-                    }
-                    true
-                }
-                MotionEvent.ACTION_UP -> { if (!dragged) v.performClick(); true }
-                MotionEvent.ACTION_CANCEL -> true
-                else -> false
-            }
-        }
         windows.addView(view, p)
         bubble = view
         current = this
