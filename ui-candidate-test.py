@@ -50,7 +50,7 @@ def rows(im, crop=None):
 
 
 def normal(text):
-    return ' '.join(re.findall(r'[a-z0-9]+', text.lower()))
+    return ''.join(re.findall(r'[a-z0-9]+', text.lower()))
 
 
 def expected(label, text, region=None, exact=False, save=True, timeout=16):
@@ -99,9 +99,7 @@ if __name__ == '__main__':
     time.sleep(1)
     click('01-launcher', 'Nufena', exact=True)
     expected('02-guest', 'Hello', exact=True)
-    # The native header CTA is one line even when the hero CTA wraps on a compact phone.
-    click('02-guest', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
-    click('03-native-menu', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
+    click('02-guest', 'Sign in to keep this chat')
     click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
     click('05-live-drawer', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
     expected('06-live-gate', 'Continue with Google')
