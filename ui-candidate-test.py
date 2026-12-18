@@ -6,6 +6,7 @@ import os
 import re
 import secrets
 import subprocess
+import sys
 import time
 from pathlib import Path
 from PIL import Image
@@ -82,7 +83,11 @@ def type_text(text):
 
 
 if __name__ == '__main__':
-    adb('install', '-r', 'app/build/outputs/apk/debug/app-debug.apk')
+    candidate = sys.argv[1] if len(sys.argv) > 1 else 'app/build/outputs/apk/debug/app-debug.apk'
+    if len(sys.argv) > 2:
+        adb('install', sys.argv[2])
+    adb('install', '-r', candidate)
+    print('Candidate installed successfully' + (' over the published APK' if len(sys.argv) > 2 else ''), flush=True)
     adb('shell','svc','power','stayon','true')
     adb('shell','input','keyevent','KEYCODE_WAKEUP')
     adb('shell','wm','dismiss-keyguard')
@@ -95,7 +100,7 @@ if __name__ == '__main__':
     else:
         raise SystemExit('STOP 00-home: emulator did not draw a visible launcher.')
     w,h = im.size
-    adb('shell', 'input', 'swipe', str(w//2), str(int(h*.88)), str(w//2), str(int(h*.24)), '350')
+    adb('shell', 'input', 'swipe', str(w//2), str(int(h*.77)), str(w//2), str(int(h*.24)), '350')
     time.sleep(1)
     click('01-launcher', 'Nufena', exact=True)
     expected('02-guest', 'Hello', exact=True)
