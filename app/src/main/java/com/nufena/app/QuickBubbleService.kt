@@ -173,7 +173,7 @@ class QuickBubbleService : Service() {
         try {
             startActivity(Intent(this, QuickActionActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP))
         } catch (_: RuntimeException) {
-            StopwatchService.publish(this, "Android blocked the quick action window. Open Nufena to continue.")
+            DeviceActionService.publish(this, "Android blocked the quick action window. Open Nufena to continue.")
         }
     }
 

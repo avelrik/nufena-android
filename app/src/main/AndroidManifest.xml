@@ -10,6 +10,11 @@
     <queries>
         <package android:name="com.google.android.deskclock" />
         <package android:name="com.android.deskclock" />
+        <!-- Opening an app by name needs to see the apps that can be opened, and nothing more. -->
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
     </queries>
 
     <application
@@ -41,9 +46,9 @@
                 android:value="User-started, closable floating control for the local Clock stopwatch action" />
         </service>
         <service
-            android:name=".StopwatchService"
+            android:name=".DeviceActionService"
             android:exported="true"
-            android:label="@string/stopwatch_service_name"
+            android:label="@string/device_service_name"
             android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
             <intent-filter>
                 <action android:name="android.accessibilityservice.AccessibilityService" />

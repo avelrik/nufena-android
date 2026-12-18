@@ -44,7 +44,7 @@ class QuickActionActivity : ComponentActivity() {
                         when {
                             match -> StopwatchPilot(showOutcome = false)
                             input.isBlank() -> Text("Try: Start stopwatch", Modifier.padding(top=8.dp))
-                            else -> Text("This pilot only starts the stopwatch in Clock. It can't control games or other apps.", Modifier.padding(top=8.dp))
+                            else -> Text("The quick bubble only starts the stopwatch. Open Nufena to ask for other phone actions.", Modifier.padding(top=8.dp))
                         }
                     }
                 }

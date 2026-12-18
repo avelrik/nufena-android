@@ -105,9 +105,9 @@ fun PanelHost(
             val version = remember(context) { appVersionLabel(context) }
             Text(version, modifier = Modifier.padding(bottom = 14.dp), style = MaterialTheme.typography.bodySmall, color = Muted)
             Text("What Nufena can do", style = MaterialTheme.typography.titleMedium, color = Ink)
-            Text("Nufena can answer questions, work out numbers, draw pictures, run programs and make files. It does not have general control of your phone.",
+            Text("Nufena can answer questions, work out numbers, draw pictures, run programs and make files. With phone actions turned on it can also open an app, tap something by name, type into a field, scroll, and go back or home, one said step at a time.",
                 modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
-            StopwatchPilot()
+            PhoneActionsPilot()
             BubblePilot()
         }
         Panel.DOWNLOAD -> SiteFeature("Download the app", "The current APK is on the Nufena download page.", "https://nufena.github.io/download.html", onClose)

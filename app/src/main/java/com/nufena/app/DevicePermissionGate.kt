@@ -21,6 +21,7 @@ internal enum class DeviceAction(
 ) {
     OPEN_CLOCK(null),
     START_STOPWATCH(DevicePermission.CLOCK_ACCESSIBILITY, "I opened Clock. I couldn't start the stopwatch because Accessibility wasn't enabled."),
+    PHONE_ACTION(DevicePermission.CLOCK_ACCESSIBILITY, "I didn't touch anything, because the phone-actions switch wasn't on."),
     SHOW_FLOATING_CONTROL(DevicePermission.FLOATING_CONTROL, "Floating access wasn't enabled. The in-app stopwatch still works."),
     READ_MICROPHONE(DevicePermission.MICROPHONE, "Microphone access wasn't enabled. You can still type."),
     SEND_PROGRESS_NOTIFICATION(DevicePermission.NOTIFICATIONS, "Notifications weren't enabled. Progress is still available in Nufena."),
@@ -33,7 +34,7 @@ internal object DevicePermissionGate {
         null -> true
         DevicePermission.CLOCK_ACCESSIBILITY -> {
             val manager = ctx.getSystemService(AccessibilityManager::class.java)
-            val target = ComponentName(ctx, StopwatchService::class.java)
+            val target = ComponentName(ctx, DeviceActionService::class.java)
             manager?.getEnabledAccessibilityServiceList(AccessibilityServiceInfo.FEEDBACK_ALL_MASK)?.any { info ->
                 val service = info.resolveInfo?.serviceInfo ?: return@any false
                 ComponentName(service.packageName, service.name) == target

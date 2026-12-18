@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nufena</string>
-    <string name="stopwatch_service_name">Nufena stopwatch pilot</string>
-    <string name="stopwatch_service_description">When you ask Nufena to start the stopwatch, it reads the Clock screen and presses Start once. It does not use other apps or send screen contents anywhere.</string>
+    <string name="device_service_name">Nufena phone actions</string>
+    <string name="device_service_description">When you ask Nufena to do something on your phone, it looks at the screen and does exactly that one thing: open an app, tap what has a name, type into the field that is ready, scroll, go back or home. Each step is said before it happens. If it cannot find what you meant, it says so and stops.</string>
 </resources>
