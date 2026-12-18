@@ -31,6 +31,16 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         Store.init(this)
+        if (android.os.Build.VERSION.SDK_INT >= 30) {
+            runCatching {
+                getSystemService(android.app.ActivityManager::class.java)
+                    .getHistoricalProcessExitReasons(packageName, 0, 1).firstOrNull()
+            }.getOrNull()?.let { exit ->
+                if (System.currentTimeMillis() - exit.timestamp in 0..120_000L) {
+                    android.util.Log.i("NufenaDoor", "recent_process_exit reason=${exit.reason} status=${exit.status}")
+                }
+            }
+        }
         setContent { NufenaTheme { Root() } }
     }
 }

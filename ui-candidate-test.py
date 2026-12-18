@@ -165,8 +165,8 @@ def click_native_send():
 
 
 def capture_activity_diagnostics():
-    (OUT / 'activity-events.txt').write_bytes(adb('logcat','-d','-b','events','-s','wm_finish_activity','wm_create_activity','wm_destroy_activity','wm_resume_activity','wm_pause_activity','am_crash','am_proc_died','am_anr'))
-    (OUT / 'activity-errors.txt').write_bytes(adb('logcat','-d','-s','NufenaDoor:D','AndroidRuntime:E','ActivityTaskManager:I'))
+    (OUT / 'activity-events.txt').write_bytes(adb('logcat','-d','-b','events','-s','wm_finish_activity','wm_create_activity','wm_destroy_activity','wm_resume_activity','wm_pause_activity','am_crash','am_proc_died','am_anr','am_kill','am_low_memory'))
+    (OUT / 'activity-errors.txt').write_bytes(adb('logcat','-d','-s','NufenaDoor:D','AndroidRuntime:E','ActivityTaskManager:I','lmkd:I','lowmemorykiller:I','ActivityManager:I'))
 
 
 if __name__ == '__main__':
