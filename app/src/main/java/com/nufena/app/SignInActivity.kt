@@ -42,10 +42,13 @@ class SignInActivity : ComponentActivity() {
     private var triedFallback = false
     private var tokenSeen = ""
     private var tokenSeenAt = 0L
+    private var exitReason = "unknown"
 
     @SuppressLint("SetJavaScriptEnabled")
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        setResult(RESULT_CANCELED, Intent().putExtra("exit_reason", "interrupted"))
+        android.util.Log.i("NufenaDoor", "opened restored=" + (savedInstanceState != null))
         web = WebView(this)
         val logo = ImageView(this).apply {
             setImageResource(R.drawable.nufena_mark)
@@ -84,7 +87,10 @@ class SignInActivity : ComponentActivity() {
             }
 
             override fun onReceivedError(view: WebView, request: WebResourceRequest, error: WebResourceError) {
-                if (request.isForMainFrame) loadBundled()
+                if (request.isForMainFrame) {
+                    android.util.Log.w("NufenaDoor", "main_frame_error code=" + error.errorCode)
+                    loadBundled()
+                }
             }
 
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
@@ -105,7 +111,7 @@ class SignInActivity : ComponentActivity() {
     private fun takeTokenFromUrl(url: String) {
         if (!isDoorOrigin(url)) return
         Regex("[#&]t=([^&]+)").find(url)?.groupValues?.get(1)?.let { raw ->
-            finishWith(URLDecoder.decode(raw, "UTF-8"))
+            finishWith(URLDecoder.decode(raw, "UTF-8"), "oauth_return")
         }
     }
 
@@ -133,7 +139,8 @@ class SignInActivity : ComponentActivity() {
                         }
                         val gateOpen = obj?.optInt("o") == 1
                         val waited = SystemClock.elapsedRealtime() - tokenSeenAt
-                        if (!gateOpen || waited > CODE_WAIT_MS) finishWith(tokenSeen)
+                        if (!gateOpen) finishWith(tokenSeen, "session_and_closed_gate")
+                        else if (waited > CODE_WAIT_MS) finishWith(tokenSeen, "recovery_timeout_with_session")
                         else handler.postDelayed(this, 600)
                     } else {
                         handler.postDelayed(this, 600)
@@ -148,7 +155,9 @@ class SignInActivity : ComponentActivity() {
         triedFallback = true
         val html = runCatching { assets.open("index.html").bufferedReader().readText() }.getOrNull()
         if (html == null) {
-            setResult(RESULT_OK, Intent().putExtra("error", "The sign-in page did not load and no copy is packaged."))
+            exitReason = "fallback_unavailable"
+            setResult(RESULT_CANCELED, Intent().putExtra("exit_reason", exitReason)
+                .putExtra("error", "The sign-in page did not load and no copy is packaged."))
             finish()
             return
         }
@@ -156,9 +165,10 @@ class SignInActivity : ComponentActivity() {
         web.loadDataWithBaseURL(LIVE, html, "text/html", "utf-8", null)
     }
 
-    private fun finishWith(token: String) {
-        if (done) return
+    private fun finishWith(token: String, reason: String) {
+        if (done || token.isBlank() || token == "null" || token == "undefined") return
         done = true
+        exitReason = reason
         handler.removeCallbacksAndMessages(null)
         Store.token = token
         setResult(RESULT_OK, Intent().putExtra("token", token))
@@ -167,13 +177,20 @@ class SignInActivity : ComponentActivity() {
 
     override fun onBackPressed() {
         if (web.canGoBack()) web.goBack() else {
-            setResult(RESULT_CANCELED)
+            exitReason = "back_requested"
+            setResult(RESULT_CANCELED, Intent().putExtra("exit_reason", exitReason))
             finish()
         }
     }
 
+    override fun finish() {
+        android.util.Log.i("NufenaDoor", "finish reason=$exitReason verifiedHandoff=$done")
+        super.finish()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
+        android.util.Log.i("NufenaDoor", "destroy reason=$exitReason changingConfig=$isChangingConfigurations finishing=$isFinishing")
         super.onDestroy()
     }
 

@@ -14,6 +14,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.viewmodel.compose.viewModel
 import com.nufena.app.ui.ChatScreen
@@ -46,6 +47,7 @@ private fun Root() {
     var web by remember { mutableStateOf<String?>(null) }
     var who by remember { mutableStateOf<Who?>(null) }
     var whoTick by remember { mutableStateOf(0) }
+    var signInNotice by rememberSaveable { mutableStateOf("") }
 
     val door = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val token = res.data?.getStringExtra("token").orEmpty()
@@ -54,12 +56,15 @@ private fun Root() {
             // SignInActivity already stored it; this is the same fact arriving here.
             Store.token = token
             signedIn = true
+            signInNotice = ""
             whoTick++
-        } else if (err.isNotEmpty()) {
-            Toast.makeText(ctx, err, Toast.LENGTH_LONG).show()
+        } else {
+            val reason = res.data?.getStringExtra("exit_reason") ?: "no_result"
+            android.util.Log.i("NufenaDoor", "native_result session=false reason=$reason")
+            signInNotice = if (err.isBlank()) "Sign-in did not complete." else "Sign-in did not complete. $err"
         }
     }
-    val openDoor: () -> Unit = { door.launch(Intent(ctx, SignInActivity::class.java)) }
+    val openDoor: () -> Unit = { signInNotice = ""; door.launch(Intent(ctx, SignInActivity::class.java)) }
 
     LaunchedEffect(signedIn, whoTick) {
         if (!Store.signedIn()) { who = null; return@LaunchedEffect }
@@ -69,6 +74,8 @@ private fun Root() {
             Store.signOut()
             signedIn = false
             who = null
+            signInNotice = "Sign-in did not complete."
+            android.util.Log.w("NufenaDoor", "native_session_rejected status=401")
             return@LaunchedEffect
         }
         val b = r?.body ?: return@LaunchedEffect
@@ -97,6 +104,7 @@ private fun Root() {
             ChatScreen(
                 vm = vm,
                 signedIn = signedIn,
+                signInNotice = signInNotice,
                 who = who?.name?.ifEmpty { null } ?: who?.email?.ifEmpty { null } ?: Store.name.ifEmpty { Store.email },
                 onSignIn = openDoor,
                 onOpenPanel = { panel = it },

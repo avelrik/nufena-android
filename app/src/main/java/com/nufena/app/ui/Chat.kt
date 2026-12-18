@@ -60,6 +60,7 @@ private data class PendingFile(val uri: Uri, val name: String)
 fun ChatScreen(
     vm: ChatViewModel,
     signedIn: Boolean,
+    signInNotice: String,
     who: String,
     onSignIn: () -> Unit,
     onOpenPanel: (Panel) -> Unit,
@@ -120,6 +121,11 @@ fun ChatScreen(
             }
             Column(Modifier.weight(1f).fillMaxHeight().imePadding()) {
                 ChatHeader(who, signedIn, compact, newChat) { onOpenPanel(Panel.MENU) }
+                if (!signedIn && signInNotice.isNotBlank()) {
+                    Text(signInNotice, color = MaterialTheme.colorScheme.error,
+                        modifier = Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 6.dp),
+                        style = MaterialTheme.typography.bodyMedium)
+                }
                 LazyColumn(
                     state = listState,
                     modifier = Modifier.weight(1f).widthIn(max = 800.dp).fillMaxWidth().align(Alignment.CenterHorizontally),
