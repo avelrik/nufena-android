@@ -50,18 +50,15 @@ private fun Root() {
     var signInNotice by rememberSaveable { mutableStateOf("") }
 
     val door = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
-        val token = res.data?.getStringExtra("token").orEmpty()
-        val err = res.data?.getStringExtra("error").orEmpty()
-        if (token.isNotEmpty()) {
-            // SignInActivity already stored it; this is the same fact arriving here.
-            Store.token = token
+        if (res.resultCode == android.app.Activity.RESULT_OK &&
+            res.data?.getBooleanExtra("signed_in", false) == true && Store.signedIn()) {
             signedIn = true
             signInNotice = ""
             whoTick++
         } else {
             val reason = res.data?.getStringExtra("exit_reason") ?: "no_result"
             android.util.Log.i("NufenaDoor", "native_result session=false reason=$reason")
-            signInNotice = if (err.isBlank()) "Sign-in did not complete." else "Sign-in did not complete. $err"
+            signInNotice = "Sign-in did not complete."
         }
     }
     val openDoor: () -> Unit = { signInNotice = ""; door.launch(Intent(ctx, SignInActivity::class.java)) }
