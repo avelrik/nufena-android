@@ -105,6 +105,7 @@ fun PanelHost(
             Text("Nufena can answer questions, work out numbers, draw pictures, run programs and make files. It does not have general control of your phone.",
                 modifier = Modifier.padding(top = 8.dp), color = SecondaryInk)
             StopwatchPilot()
+            BubblePilot()
         }
         Panel.DOWNLOAD -> SiteFeature("Download the app", "The current APK is on the Nufena download page.", "https://nufena.github.io/download.html", onClose)
         Panel.KEYS -> SiteFeature("API keys", "Manage API keys from the API keys panel on the Nufena website.", "https://nufena.github.io/", onClose)

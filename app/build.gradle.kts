@@ -28,7 +28,7 @@ android {
     }
 
     buildTypes {
-        debug { applicationIdSuffix = ".stopwatchqa" }
+        debug { applicationIdSuffix = ".stopwatchqa"; versionNameSuffix = "-bubble-qa" }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
