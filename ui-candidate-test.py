@@ -83,10 +83,20 @@ def type_text(text):
 
 if __name__ == '__main__':
     adb('install', '-r', 'app/build/outputs/apk/debug/app-debug.apk')
-    adb('shell', 'input', 'keyevent', 'KEYCODE_HOME')
-    im = capture('00-home')
+    adb('shell','svc','power','stayon','true')
+    adb('shell','input','keyevent','KEYCODE_WAKEUP')
+    adb('shell','wm','dismiss-keyguard')
+    adb('shell','input','keyevent','KEYCODE_HOME')
+    for _ in range(18):
+        im = capture('00-home')
+        if len(im.resize((64,64)).getcolors(4096)) > 20:
+            break
+        time.sleep(2)
+    else:
+        raise SystemExit('STOP 00-home: emulator did not draw a visible launcher.')
     w,h = im.size
     adb('shell', 'input', 'swipe', str(w//2), str(int(h*.88)), str(w//2), str(int(h*.24)), '350')
+    time.sleep(1)
     click('01-launcher', 'Nufena', exact=True)
     expected('02-guest', 'Hello', exact=True)
     # The native header CTA is one line even when the hero CTA wraps on a compact phone.
