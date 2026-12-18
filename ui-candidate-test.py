@@ -106,25 +106,42 @@ def click(label, text, region=None, exact=False, save=True):
 
 
 def click_gate(label, text, save=True):
-    x, y, x2, y2 = expected(label, text, exact=True, save=save)
     before = resumed()
     if f'{PKG}/.SignInActivity' not in before:
         raise SystemExit(f'STOP {label}: live sign-in is not the resumed activity.')
     adb('shell','uiautomator','dump','/data/local/tmp/nufena-ui.xml')
     ui = ET.fromstring(adb('exec-out','cat','/data/local/tmp/nufena-ui.xml'))
+    # Re-capture after the accessibility query: the renderer can reflow the gate in between.
+    x, y, x2, y2 = expected(label, text, exact=True, save=save)
+    px, py = (x+x2)//2, (y+y2)//2
     eligible=[]
+    web=[]
     for e in ui.iter('node'):
+        if e.get('package')!=PKG:
+            continue
+        match_bounds = re.findall(r'\d+',e.get('bounds',''))
+        if len(match_bounds)!=4:
+            continue
+        bounds=tuple(map(int,match_bounds))
+        if e.get('class') == 'android.webkit.WebView':
+            web.append(bounds)
         if normal(e.get('text','')) != normal(text) and normal(e.get('content-desc','')) != normal(text):
             continue
-        if e.get('package')!=PKG or e.get('enabled')!='true' or e.get('clickable')!='true':
+        if e.get('enabled')!='true':
             continue
-        a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds','')))
-        if a <= (x+x2)//2 <= c and b <= (y+y2)//2 <= d:
-            eligible.append((a,b,c,d))
-    if len(eligible)!=1:
-        raise SystemExit(f'STOP {label}: exact accessible {text} control does not overlap the label in the screenshot.')
-    a,b,c,d=eligible[0]
-    press(label, ((a+c)//2, (b+d)//2), save and label not in ('09-credentials-entered','10-recovery'))
+        eligible.append(bounds)
+    hit=[(a,b,c,d) for a,b,c,d in eligible if a <= px <= c and b <= py <= d]
+    print(f'Gate {label}: pixel label {(x,y,x2,y2)}, exact AX {eligible}, WebView {web}', flush=True)
+    if len(hit)==1:
+        a,b,c,d=hit[0]
+        press(label, ((a+c)//2, (b+d)//2), save and label not in ('09-credentials-entered','10-recovery'))
+        return
+    # Some Chromium accessibility builds expose only the WebView, not its virtual children.
+    # In that case use the unique, exact pixel label only if its whole box is in that WebView.
+    if not eligible and len([1 for a,b,c,d in web if a<=x<=x2<=c and b<=y<=y2<=d])==1:
+        press(label,(px,py),save and label not in ('09-credentials-entered','10-recovery'))
+        return
+    raise SystemExit(f'STOP {label}: exact {text} control is not verified inside the WebView.')
 
 def type_text(text):
     adb('shell', 'input', 'text', text.replace(' ', '%s'))
