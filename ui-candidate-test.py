@@ -196,9 +196,16 @@ if __name__ == '__main__':
         click('01-launcher', 'Nufena', exact=True)
     expected('02-guest', 'Hello', exact=True)
     click('02-guest', 'Sign in to keep this chat')
-    click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
-    click('05-live-drawer', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
-    expected('06-live-gate', 'Continue with Google')
+    # The live page can now show the gate immediately. Do not touch the page behind it.
+    try:
+        expected('06-live-gate', 'Continue with Google', timeout=7)
+    except SystemExit:
+        click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
+        try:
+            expected('06-live-gate', 'Continue with Google', timeout=3)
+        except SystemExit:
+            click('05-live-drawer', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
+            expected('06-live-gate', 'Continue with Google')
     click_gate('06-live-gate', 'Create an account')
     click('07-create-mode', 'your username', exact=True)
     type_text(USER)
