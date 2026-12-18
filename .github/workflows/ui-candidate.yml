@@ -33,6 +33,11 @@ jobs:
         run: |
           curl --fail --silent --show-error --location https://github.com/avelrik/nufena-android/releases/latest/download/nufena.apk -o published.apk
           bash scripts/verify-release-certificate.sh published.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: app/build/outputs/apk/release/app-release.apk
+          if-no-files-found: error
       - name: Enable KVM and pixel checks
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules

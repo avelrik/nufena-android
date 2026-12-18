@@ -82,13 +82,45 @@ def expected(label, text, region=None, exact=False, save=True, timeout=16):
         time.sleep(.3)
 
 
+def resumed():
+    activities = adb('shell','dumpsys','activity','activities').decode()
+    return next((line.strip() for line in activities.splitlines() if 'topResumedActivity' in line or 'mResumedActivity' in line), '')
+
+
+def press(label, xy, save=True):
+    before = resumed()
+    print(f'Tap {label} at {xy}: {before}', flush=True)
+    adb('shell', 'input', 'tap', *map(str,xy))
+    time.sleep(.5)
+    capture(f'{label}-after' if save else None)
+    print(f'After {label}: {resumed()}', flush=True)
+
+
 def click(label, text, region=None, exact=False, save=True):
     x, y, x2, y2 = expected(label, text, region, exact, save)
-    adb('shell', 'input', 'tap', str((x+x2)//2), str((y+y2)//2))
-    # Never take a second tap on the same pre-tap frame. Recovery-code screens are not saved.
-    time.sleep(.4)
-    capture()
+    press(label, ((x+x2)//2, (y+y2)//2), save and label not in ('09-credentials-entered','10-recovery'))
 
+
+def click_gate(label, text, save=True):
+    x, y, x2, y2 = expected(label, text, exact=True, save=save)
+    before = resumed()
+    if f'{PKG}/.SignInActivity' not in before:
+        raise SystemExit(f'STOP {label}: live sign-in is not the resumed activity.')
+    adb('shell','uiautomator','dump','/data/local/tmp/nufena-ui.xml')
+    ui = ET.fromstring(adb('exec-out','cat','/data/local/tmp/nufena-ui.xml'))
+    eligible=[]
+    for e in ui.iter('node'):
+        if normal(e.get('text','')) != normal(text) and normal(e.get('content-desc','')) != normal(text):
+            continue
+        if e.get('package')!=PKG or e.get('enabled')!='true' or e.get('clickable')!='true':
+            continue
+        a,b,c,d=map(int,re.findall(r'\d+',e.get('bounds','')))
+        if a <= (x+x2)//2 <= c and b <= (y+y2)//2 <= d:
+            eligible.append((a,b,c,d))
+    if len(eligible)!=1:
+        raise SystemExit(f'STOP {label}: exact accessible {text} control does not overlap the label in the screenshot.')
+    a,b,c,d=eligible[0]
+    press(label, ((a+c)//2, (b+d)//2), save and label not in ('09-credentials-entered','10-recovery'))
 
 def type_text(text):
     adb('shell', 'input', 'text', text.replace(' ', '%s'))
@@ -137,15 +169,15 @@ if __name__ == '__main__':
     click('04-live-site', 'Sign in', lambda i:(i.width//2,0,i.width,i.height//5))
     click('05-live-drawer', 'Sign in', lambda i:(0,0,i.width//2,i.height//5))
     expected('06-live-gate', 'Continue with Google')
-    click('06-live-gate', 'Create an account')
+    click_gate('06-live-gate', 'Create an account')
     click('07-create-mode', 'your username', exact=True)
     type_text(USER)
     click('08-username-entered', 'Your password', exact=True)
     type_text(PASSWORD)
-    click('09-credentials-entered', 'Create account', exact=True, save=False)
+    click_gate('09-credentials-entered', 'Create account', save=False)
     print('Test account if signup succeeded:', USER, flush=True)
     expected('10-recovery', 'Write this down now', save=False)
-    click('10-recovery', 'Done', exact=True, save=False)
+    click_gate('10-recovery', 'Done', save=False)
     expected('11-native-signed-in', 'Hello', exact=True)
     expected('11-native-signed-in', USER)
     activities = adb('shell','dumpsys','activity','activities').decode()
