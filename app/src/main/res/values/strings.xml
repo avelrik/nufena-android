@@ -1,4 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Nufena</string>
+    <string name="stopwatch_service_name">Nufena stopwatch pilot</string>
+    <string name="stopwatch_service_description">When you ask Nufena to start the stopwatch, it reads the Clock screen and presses Start once. It does not use other apps or send screen contents anywhere.</string>
 </resources>

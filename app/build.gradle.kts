@@ -28,6 +28,7 @@ android {
     }
 
     buildTypes {
+        debug { applicationIdSuffix = ".stopwatchqa" }
         release {
             isMinifyEnabled = false
             if (keystore != null) signingConfig = signingConfigs.getByName("release")
