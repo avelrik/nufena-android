@@ -8,6 +8,7 @@ import secrets
 import subprocess
 import sys
 import time
+import atexit
 import xml.etree.ElementTree as ET
 from pathlib import Path
 from PIL import Image
@@ -89,6 +90,9 @@ def resumed():
 
 def press(label, xy, save=True):
     before = resumed()
+    if label in ('04-live-site','05-live-drawer','06-live-gate','07-create-mode','08-username-entered','09-credentials-entered','10-recovery') and f'{PKG}/.SignInActivity' not in before:
+        capture(f'{label}-lost-activity') if save else None
+        raise SystemExit(f'STOP {label}: the door closed before this tap. Active: {before}')
     print(f'Tap {label} at {xy}: {before}', flush=True)
     adb('shell', 'input', 'tap', *map(str,xy))
     time.sleep(.5)
@@ -143,7 +147,13 @@ def click_native_send():
     capture()
 
 
+def capture_activity_diagnostics():
+    (OUT / 'activity-events.txt').write_bytes(adb('logcat','-d','-b','events','-s','wm_finish_activity','wm_create_activity','wm_destroy_activity','wm_resume_activity','wm_pause_activity','am_crash','am_proc_died','am_anr'))
+    (OUT / 'activity-errors.txt').write_bytes(adb('logcat','-d','-s','NufenaDoor:D','AndroidRuntime:E','ActivityTaskManager:I'))
+
+
 if __name__ == '__main__':
+    atexit.register(capture_activity_diagnostics)
     candidate = sys.argv[1] if len(sys.argv) > 1 else 'app/build/outputs/apk/debug/app-debug.apk'
     if len(sys.argv) > 2:
         adb('install', sys.argv[2])
