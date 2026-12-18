@@ -141,20 +141,22 @@ def scroll_to(label, tries=6):
 def open_panel():
     launch_nufena()
     time.sleep(2)
-    if not find('Phone actions'):
-        # The rail on a phone is a drawer button at the top right; Settings holds the phone actions.
-        for attempt in range(3):
-            if find('Settings') and attempt > 0:
-                break
-            adb('shell', 'input', 'tap', '990', '224')
-            time.sleep(2)
-            if find('Settings'):
-                break
-        if not find('Settings'):
-            raise SystemExit('FAIL: the drawer did not open')
-        tap('Settings', wait=2)
-    if not scroll_to('Phone actions'):
-        raise SystemExit('FAIL: the phone-actions panel is not in Settings')
+    if find('Phone actions'):
+        shot('01-panel')
+        return
+    adb('shell', 'input', 'tap', '990', '224')
+    time.sleep(2)
+    shot('00-drawer')
+    print('drawer text:', screen_text()[:400])
+    row = find('Settings', clickable=True) or find('Settings')
+    if row is None:
+        raise SystemExit('FAIL: the drawer has no Settings row: ' + screen_text()[:300])
+    adb('shell', 'input', 'tap', str(row['center'][0]), str(row['center'][1]))
+    time.sleep(2)
+    shot('00-settings')
+    print('settings text:', screen_text()[:400])
+    if not scroll_to('Phone actions', tries=10):
+        raise SystemExit('FAIL: the phone-actions panel is not in Settings: ' + screen_text()[:400])
     shot('01-panel')
 
 
