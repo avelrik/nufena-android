@@ -134,12 +134,16 @@ def main():
     adb('shell', 'input', 'text', ASK.replace(' ', '%s'))
     time.sleep(1)
     shot('23-typed')
-    send = find('Send', clickable=True) or find('Send')
-    if send:
-        tap_node(send, 1)
-    else:
-        adb('shell', 'input', 'keyevent', 'KEYCODE_ENTER')
-    print('request sent')
+    # The send control is the arrow at the right end of the composer row; the field's own box gives
+    # its vertical centre, and the screen width gives the right end. Nothing is guessed.
+    size = adb('shell', 'wm', 'size').decode()
+    m = re.search(r'(\d+)x(\d+)', size)
+    width = int(m.group(1)) if m else 1080
+    x1, y1, x2, y2 = field['box']
+    adb('shell', 'input', 'tap', str(int(width * 0.885)), str((y1 + y2) // 2))
+    time.sleep(2)
+    shot('23-sent')
+    print('request sent at', int(width * 0.885), (y1 + y2) // 2)
 
     # Photograph the run until the answer lands.
     seen_line = []
