@@ -136,14 +136,14 @@ def main():
     shot('23-typed')
     # The send control is the arrow at the right end of the composer row; the field's own box gives
     # its vertical centre, and the screen width gives the right end. Nothing is guessed.
-    size = adb('shell', 'wm', 'size').decode()
-    m = re.search(r'(\d+)x(\d+)', size)
-    width = int(m.group(1)) if m else 1080
+    # The keyboard moves the composer up, so the box that matters is the one after typing.
+    after = [n for n in nodes() if 'EditText' in n['cls']]
+    field = after[-1] if after else field
     x1, y1, x2, y2 = field['box']
-    adb('shell', 'input', 'tap', str(int(width * 0.885)), str((y1 + y2) // 2))
+    adb('shell', 'input', 'tap', str(x2 + 55), str((y1 + y2) // 2))
     time.sleep(2)
     shot('23-sent')
-    print('request sent at', int(width * 0.885), (y1 + y2) // 2)
+    print('request sent beside the field at', x2 + 55, (y1 + y2) // 2)
 
     # Photograph the run until the answer lands.
     seen_line = []
