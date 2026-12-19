@@ -137,8 +137,12 @@ def main():
     # The send control is the arrow at the right end of the composer row; the field's own box gives
     # its vertical centre, and the screen width gives the right end. Nothing is guessed.
     # The keyboard moves the composer up, so the box that matters is the one after typing.
-    after = [n for n in nodes() if 'EditText' in n['cls']]
+    # The composer is the field that now holds what was typed. The omnibox is a field too, so the
+    # text itself is the discriminator, not the order of the nodes.
+    typed = ASK[:20].lower()
+    after = [n for n in nodes() if typed in (n['text'] or '').lower()]
     field = after[-1] if after else field
+    print('composer box:', field['box'])
     x1, y1, x2, y2 = field['box']
     adb('shell', 'input', 'tap', str(x2 + 55), str((y1 + y2) // 2))
     time.sleep(2)
