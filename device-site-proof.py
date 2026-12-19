@@ -95,28 +95,41 @@ def band(path):
 
 
 def main():
-    # Chrome's first run, if this is a fresh profile.
+    # Chrome's first run, if this is a fresh profile. Every dismissal is named; nothing is guessed
+    # and BACK is never used.
     adb('shell', 'pm', 'clear', PKG, check=False)
     adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', SITE)
     time.sleep(12)
     shot('20-chrome-open')
-    for label in ('Accept & continue', 'No thanks', 'Got it', 'Turn on sync'):
-        n = find(label, clickable=True)
-        if n:
-            tap_node(n, 3)
-            shot('21-chrome-' + label.split()[0].lower())
-    adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', SITE)
-    time.sleep(12)
-    shot('22-site')
-
-    # The composer: the page's textarea is the only editable node in the view.
+    dismissals = ('Use without an account', 'Accept & continue', 'No thanks', 'Got it', 'Next',
+                  'Turn on sync', 'Continue', 'Not now')
     field = None
-    for n in nodes():
-        if 'EditText' in n['cls'] or 'edit' in n['cls'].lower():
-            field = n
+    for step in range(14):
+        pool = nodes()
+        for n in pool:
+            if 'EditText' in n['cls']:
+                field = n
+                break
+        if field is not None:
+            break
+        hit = None
+        for label in dismissals:
+            hit = find(label, clickable=True) or find(label)
+            if hit:
+                print('dismissing:', label)
+                tap_node(hit, 3)
+                shot('21-chrome-' + str(step))
+                break
+        if hit is None:
+            print('screen:', [n['text'][:30] for n in pool if n['text']][:12])
+            adb('shell', 'am', 'start', '-a', 'android.intent.action.VIEW', '-d', SITE)
+            time.sleep(8)
+    if field is None:
+        field = next((n for n in nodes() if 'EditText' in n['cls']), None)
     if field is None:
         print('nodes:', [n['text'][:40] for n in nodes()][:20])
         raise SystemExit('FAIL: no composer field found on the page')
+    shot('22-site')
     tap_node(field, 1)
     adb('shell', 'input', 'text', ASK.replace(' ', '%s'))
     time.sleep(1)
